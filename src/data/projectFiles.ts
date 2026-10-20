@@ -75,7 +75,7 @@ flutter:
         android:usesCleartextTraffic="true">
 
         <activity
-            android:name=".MainActivity"
+            android:name="com.miraiplay.app.MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:taskAffinity=""
@@ -107,6 +107,196 @@ flutter:
             android:value="2" />
     </application>
 </manifest>`
+  },
+  {
+    id: 'styles_xml',
+    name: 'styles.xml',
+    path: 'android/app/src/main/res/values/styles.xml',
+    category: 'android',
+    language: 'xml',
+    description: 'Estilos LaunchTheme y NormalTheme requeridos por el AndroidManifest para evitar fallos de AAPT2.',
+    content: `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Tema de inicio de la aplicación para pantalla completa Dark Cinema en Smart TV y Móvil -->
+    <style name="LaunchTheme" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowContentOverlay">@null</item>
+    </style>
+
+    <!-- Tema normal de la aplicación una vez inicializado el motor Flutter -->
+    <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
+</resources>`
+  },
+  {
+    id: 'ic_launcher_xml',
+    name: 'ic_launcher.xml',
+    path: 'android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml',
+    category: 'android',
+    language: 'xml',
+    description: 'Icono adaptativo de MiraiPlay con fondo Dark Cinema y glifo de Play azul neón.',
+    content: `<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background"/>
+    <foreground android:drawable="@drawable/ic_launcher_foreground"/>
+</adaptive-icon>`
+  },
+  {
+    id: 'main_activity',
+    name: 'MainActivity.kt',
+    path: 'android/app/src/main/kotlin/com/miraiplay/app/MainActivity.kt',
+    category: 'android',
+    language: 'kotlin',
+    description: 'Actividad principal FlutterActivity vinculada con el paquete com.miraiplay.app.',
+    content: `package com.miraiplay.app
+
+import io.flutter.embedding.android.FlutterActivity
+
+class MainActivity: FlutterActivity() {
+}`
+  },
+  {
+    id: 'settings_gradle',
+    name: 'settings.gradle',
+    path: 'android/settings.gradle',
+    category: 'android',
+    language: 'groovy',
+    description: 'Configuración de plugins y resolución de Flutter SDK compatible con GitHub Actions y local.properties.',
+    content: `pluginManagement {
+    def flutterSdkPath = {
+        def properties = new Properties()
+        def localPropertiesFile = file("local.properties")
+        if (localPropertiesFile.exists()) {
+            localPropertiesFile.withInputStream { properties.load(it) }
+        }
+        def flutterSdkPath = properties.getProperty("flutter.sdk")
+        if (flutterSdkPath == null || flutterSdkPath.isEmpty()) {
+            flutterSdkPath = System.getenv("FLUTTER_ROOT")
+        }
+        if (flutterSdkPath == null || flutterSdkPath.isEmpty()) {
+            flutterSdkPath = System.getenv("FLUTTER_HOME")
+        }
+        assert flutterSdkPath != null : "Flutter SDK no encontrado en local.properties ni en variables de entorno FLUTTER_ROOT."
+        return flutterSdkPath
+    }
+    settings.ext.flutterSdkPath = flutterSdkPath()
+
+    includeBuild("\${settings.ext.flutterSdkPath}/packages/flutter_tools/gradle")
+
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+plugins {
+    id "dev.flutter.flutter-plugin-loader" version "1.0.0"
+    id "com.android.application" version "8.3.2" apply false
+    id "org.jetbrains.kotlin.android" version "1.9.24" apply false
+}
+
+include ":app"`
+  },
+  {
+    id: 'app_gradle',
+    name: 'build.gradle (app)',
+    path: 'android/app/build.gradle',
+    category: 'android',
+    language: 'groovy',
+    description: 'Gradle de aplicación con Java 17, multidex, namespace y plugin Kotlin sincronizado.',
+    content: `plugins {
+    id "com.android.application"
+    id "org.jetbrains.kotlin.android"
+    id "dev.flutter.flutter-gradle-plugin"
+}
+
+def localProperties = new Properties()
+def localPropertiesFile = rootProject.file('local.properties')
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.withReader('UTF-8') { reader ->
+        localProperties.load(reader)
+    }
+}
+
+def flutterVersionCode = localProperties.getProperty('flutter.versionCode') ?: '1'
+def flutterVersionName = localProperties.getProperty('flutter.versionName') ?: '1.0.0'
+
+android {
+    namespace "com.miraiplay.app"
+    compileSdk 34
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+
+    sourceSets {
+        main.java.srcDirs += 'src/main/kotlin'
+    }
+
+    defaultConfig {
+        applicationId "com.miraiplay.app"
+        minSdk 21
+        targetSdk 34
+        versionCode flutterVersionCode.toInteger()
+        versionName flutterVersionName
+        multiDexEnabled true
+    }
+
+    signingConfigs {
+        debug {
+            // Keystore de debug por defecto
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig signingConfigs.debug
+            minifyEnabled false
+            shrinkResources false
+        }
+    }
+}
+
+flutter {
+    source '../..'
+}
+
+dependencies {
+    implementation "androidx.multidex:multidex:2.0.1"
+}`
+  },
+  {
+    id: 'gradle_properties',
+    name: 'gradle.properties',
+    path: 'android/gradle.properties',
+    category: 'android',
+    language: 'properties',
+    description: 'Configuración de JVM y AndroidX/Jetifier para compatibilidad con bibliotecas WebKit.',
+    content: `org.gradle.jvmargs=-Xmx4096M -XX:MaxMetaspaceSize=1024M -XX:+HeapDumpOnOutOfMemoryError
+android.useAndroidX=true
+android.enableJetifier=true`
+  },
+  {
+    id: 'gradle_wrapper',
+    name: 'gradle-wrapper.properties',
+    path: 'android/gradle/wrapper/gradle-wrapper.properties',
+    category: 'android',
+    language: 'properties',
+    description: 'Versión oficial de Gradle 8.4 compatible con AGP 8.3 y Java 17.',
+    content: `distributionBase=GRADLE_USER_HOME
+distributionPath=wrapper/dists
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+distributionUrl=https\\://services.gradle.org/distributions/gradle-8.4-all.zip`
   },
   {
     id: 'main_dart',
@@ -155,12 +345,10 @@ class MiraiPlayApp extends StatelessWidget {
           primary: Color(0xFF00F0FF),
           secondary: Color(0xFF0072FF),
           surface: Color(0xFF141721),
-          background: Color(0xFF0D0E12),
           error: Color(0xFFFF5252),
           onPrimary: Color(0xFF0D0E12),
           onSecondary: Colors.white,
           onSurface: Colors.white,
-          onBackground: Colors.white,
         ),
         appBarTheme: const AppBarTheme(
           backgroundColor: Color(0xFF0D0E12),
@@ -246,7 +434,6 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    // Ocultar barras de sistema para modo cine inmersivo
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
   }
 
@@ -281,31 +468,26 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final key = event.logicalKey;
 
-    // Desplazamiento D-Pad hacia Arriba
     if (key == LogicalKeyboardKey.arrowUp) {
       _webViewController?.scrollBy(x: 0, y: -180, animated: true);
       return KeyEventResult.handled;
     }
 
-    // Desplazamiento D-Pad hacia Abajo
     if (key == LogicalKeyboardKey.arrowDown) {
       _webViewController?.scrollBy(x: 0, y: 180, animated: true);
       return KeyEventResult.handled;
     }
 
-    // Desplazamiento D-Pad hacia Izquierda
     if (key == LogicalKeyboardKey.arrowLeft) {
       _webViewController?.scrollBy(x: -120, y: 0, animated: true);
       return KeyEventResult.handled;
     }
 
-    // Desplazamiento D-Pad hacia Derecha
     if (key == LogicalKeyboardKey.arrowRight) {
       _webViewController?.scrollBy(x: 120, y: 0, animated: true);
       return KeyEventResult.handled;
     }
 
-    // Botón Centro / OK del control remoto (Simula un click o activa reproductor)
     if (key == LogicalKeyboardKey.select ||
         key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter) {
@@ -325,7 +507,6 @@ class _HomeScreenState extends State<HomeScreen> {
       return KeyEventResult.handled;
     }
 
-    // Botón Menú del control remoto: alternar visibilidad de la barra superior
     if (key == LogicalKeyboardKey.contextMenu || key == LogicalKeyboardKey.f1) {
       setState(() {
         _showTopBar = !_showTopBar;
@@ -337,7 +518,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// Manejo de navegación hacia atrás con PopScope
-  Future<void> _handleBackNavigation(bool didPop) async {
+  Future<void> _handleBackNavigation(bool didPop, [dynamic result]) async {
     if (didPop) return;
 
     if (_webViewController != null) {
@@ -350,7 +531,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (!mounted) return;
 
-    // Diálogo elegante Dark Cinema para confirmar la salida
     final shouldExit = await showDialog<bool>(
       context: context,
       barrierColor: Colors.black.withOpacity(0.85),
@@ -413,7 +593,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return PopScope(
       canPop: false,
-      onPopInvoked: _handleBackNavigation,
+      onPopInvokedWithResult: (didPop, result) {
+        _handleBackNavigation(didPop, result);
+      },
       child: Scaffold(
         backgroundColor: const Color(0xFF0D0E12),
         body: Focus(
@@ -423,10 +605,8 @@ class _HomeScreenState extends State<HomeScreen> {
           child: SafeArea(
             child: Column(
               children: [
-                // Barra Superior Minimalista (MiraiPlay Top Bar Cinema)
                 if (_showTopBar) _buildTopBar(),
 
-                // Progreso de carga discreto azul neón
                 if (_isLoading)
                   LinearProgressIndicator(
                     value: _loadProgress,
@@ -435,7 +615,6 @@ class _HomeScreenState extends State<HomeScreen> {
                     minHeight: 2.5,
                   ),
 
-                // Área Principal del WebView
                 Expanded(
                   child: Stack(
                     children: [
@@ -483,12 +662,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
                           final urlString = uri.toString();
 
-                          // Verificar mediante el motor de AdBlock si la URL es permitida
                           if (AdBlockEngine.isUrlAllowed(urlString)) {
                             return NavigationActionPolicy.ALLOW;
                           }
 
-                          // Si es una redirección publicitaria o ventana emergente externa: CANCELAR
                           debugPrint('[MiraiPlay AdBlock] Redirección no deseada bloqueada: \$urlString');
                           if (mounted) {
                             setState(() {
@@ -499,7 +676,6 @@ class _HomeScreenState extends State<HomeScreen> {
                         },
                       ),
 
-                      // Overlay con flutter_spinkit mientras carga
                       if (_isLoading && _loadProgress < 0.75)
                         Container(
                           color: const Color(0xFF0D0E12).withOpacity(0.85),
@@ -525,7 +701,6 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         ),
 
-                      // Vista de error si no hay conexión a internet
                       if (_hasError)
                         _buildErrorScreen(),
                     ],
@@ -539,7 +714,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Construye la barra superior estilo reproductor de streaming Dark Mode Cinema
   Widget _buildTopBar() {
     return Container(
       height: 52,
@@ -552,7 +726,6 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       child: Row(
         children: [
-          // Logo e Identidad de Marca
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
@@ -582,7 +755,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const SizedBox(width: 12),
-          // Indicador de Escudo AdBlock activo
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
@@ -607,7 +779,6 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           const Spacer(),
-          // Botón Inicio
           IconButton(
             tooltip: 'Inicio (JKAnime)',
             icon: const Icon(Icons.home_rounded, color: Colors.white70, size: 22),
@@ -617,7 +788,6 @@ class _HomeScreenState extends State<HomeScreen> {
               );
             },
           ),
-          // Botón Recargar
           IconButton(
             tooltip: 'Recargar página',
             icon: const Icon(Icons.refresh_rounded, color: Colors.white70, size: 22),
@@ -625,7 +795,6 @@ class _HomeScreenState extends State<HomeScreen> {
               _webViewController?.reload();
             },
           ),
-          // Botón Salir
           IconButton(
             tooltip: 'Salir',
             icon: const Icon(Icons.power_settings_new_rounded, color: Color(0xFFFF5252), size: 22),
@@ -636,7 +805,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  /// Vista de error con botón de reintento
   Widget _buildErrorScreen() {
     return Container(
       color: const Color(0xFF0D0E12),
@@ -906,7 +1074,7 @@ class AdBlockEngine {
     path: '.github/workflows/build_apk.yml',
     category: 'ci_cd',
     language: 'yaml',
-    description: 'Pipeline de GitHub Actions con Java 17 y Flutter stable para compilar MiraiPlay-release.apk sin errores.',
+    description: 'Pipeline de GitHub Actions con Java 17, generación de local.properties y Flutter stable.',
     content: `name: Compilar APK MiraiPlay
 
 on:
@@ -939,6 +1107,20 @@ jobs:
           cache: true
           cache-key: 'flutter-:os:-:channel:-:version:'
 
+      - name: Desactivar analíticas de Flutter
+        run: flutter config --no-analytics
+
+      - name: Aceptar Licencias de Android SDK
+        run: yes | flutter doctor --android-licenses || true
+
+      - name: Generar local.properties para Gradle
+        run: |
+          mkdir -p android
+          echo "flutter.sdk=\$FLUTTER_ROOT" > android/local.properties
+          echo "sdk.dir=\$ANDROID_HOME" >> android/local.properties
+          echo "flutter.versionCode=1" >> android/local.properties
+          echo "flutter.versionName=1.0.0" >> android/local.properties
+
       - name: Comprobar Entorno de Flutter
         run: flutter doctor -v
 
@@ -946,7 +1128,7 @@ jobs:
         run: flutter pub get
 
       - name: Compilar APK en Modo Release
-        run: flutter build apk --release
+        run: flutter build apk --release --verbose
 
       - name: Renombrar APK a MiraiPlay-release.apk
         run: |
@@ -959,66 +1141,6 @@ jobs:
           name: MiraiPlay-release-apk
           path: build/app/outputs/flutter-apk/MiraiPlay-release.apk
           retention-days: 14`
-  },
-  {
-    id: 'app_gradle',
-    name: 'build.gradle (app)',
-    path: 'android/app/build.gradle',
-    category: 'android',
-    language: 'groovy',
-    description: 'Configuración Gradle con Java 17, compileSdk 34 y minSdk 21 para Smart TV Caixun.',
-    content: `plugins {
-    id "com.android.application"
-    id "kotlin-android"
-    id "dev.flutter.flutter-gradle-plugin"
-}
-
-def localProperties = new Properties()
-def localPropertiesFile = rootProject.file('local.properties')
-if (localPropertiesFile.exists()) {
-    localPropertiesFile.withReader('UTF-8') { reader ->
-        localProperties.load(reader)
-    }
-}
-
-def flutterVersionCode = localProperties.getProperty('flutter.versionCode') ?: '1'
-def flutterVersionName = localProperties.getProperty('flutter.versionName') ?: '1.0.0'
-
-android {
-    namespace "com.miraiplay.app"
-    compileSdk 34
-    ndkVersion flutter.ndkVersion
-
-    compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
-    }
-
-    kotlinOptions {
-        jvmTarget = '17'
-    }
-
-    defaultConfig {
-        applicationId "com.miraiplay.app"
-        minSdk 21
-        targetSdk 34
-        versionCode flutterVersionCode.toInteger()
-        versionName flutterVersionName
-        multiDexEnabled true
-    }
-
-    buildTypes {
-        release {
-            signingConfig signingConfigs.debug
-            minifyEnabled false
-            shrinkResources false
-        }
-    }
-}
-
-flutter {
-    source '../..'
-}`
   },
   {
     id: 'readme',

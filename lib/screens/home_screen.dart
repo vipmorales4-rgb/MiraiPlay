@@ -25,7 +25,6 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _hasError = false;
   String _errorMessage = '';
   int _blockedAdsCount = 0;
-  bool _isTvMode = false;
   bool _showTopBar = true;
 
   // Nodo de foco exclusivo para captura de eventos de control remoto D-Pad
@@ -122,7 +121,6 @@ class _HomeScreenState extends State<HomeScreen> {
           if (activeEl && typeof activeEl.click === 'function') {
             activeEl.click();
           } else {
-            // Intentar pulsar el botón de play del video visible si existe
             const playBtn = document.querySelector('.vjs-big-play-button, button.play, .play-button');
             if (playBtn) playBtn.click();
           }
@@ -144,7 +142,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// Manejo de navegación hacia atrás con PopScope
-  Future<void> _handleBackNavigation(bool didPop) async {
+  Future<void> _handleBackNavigation(bool didPop, [dynamic result]) async {
     if (didPop) return;
 
     if (_webViewController != null) {
@@ -220,7 +218,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return PopScope(
       canPop: false,
-      onPopInvoked: _handleBackNavigation,
+      onPopInvokedWithResult: (didPop, result) {
+        _handleBackNavigation(didPop, result);
+      },
       child: Scaffold(
         backgroundColor: const Color(0xFF0D0E12),
         body: Focus(
@@ -274,7 +274,6 @@ class _HomeScreenState extends State<HomeScreen> {
                           await _injectAggressiveAdBlocker();
                         },
                         onReceivedError: (controller, request, error) {
-                          // Solo marcar error si falla la página raíz o el documento principal
                           if (request.isForMainFrame ?? false) {
                             setState(() {
                               _hasError = true;
@@ -307,7 +306,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         },
                       ),
 
-                      // Overlay elegante con flutter_spinkit mientras carga
+                      // Overlay con flutter_spinkit mientras carga
                       if (_isLoading && _loadProgress < 0.75)
                         Container(
                           color: const Color(0xFF0D0E12).withOpacity(0.85),
@@ -433,7 +432,7 @@ class _HomeScreenState extends State<HomeScreen> {
               _webViewController?.reload();
             },
           ),
-          // Botón Salir / Minimizar
+          // Botón Salir
           IconButton(
             tooltip: 'Salir',
             icon: const Icon(Icons.power_settings_new_rounded, color: Color(0xFFFF5252), size: 22),

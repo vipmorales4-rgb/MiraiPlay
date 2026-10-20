@@ -38,12 +38,10 @@ class MiraiPlayApp extends StatelessWidget {
           primary: Color(0xFF00F0FF),
           secondary: Color(0xFF0072FF),
           surface: Color(0xFF141721),
-          background: Color(0xFF0D0E12),
           error: Color(0xFFFF5252),
           onPrimary: Color(0xFF0D0E12),
           onSecondary: Colors.white,
           onSurface: Colors.white,
-          onBackground: Colors.white,
         ),
         appBarTheme: const AppBarTheme(
           backgroundColor: Color(0xFF0D0E12),

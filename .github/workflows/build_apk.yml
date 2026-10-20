@@ -30,6 +30,20 @@ jobs:
           cache: true
           cache-key: 'flutter-:os:-:channel:-:version:'
 
+      - name: Desactivar analíticas de Flutter
+        run: flutter config --no-analytics
+
+      - name: Aceptar Licencias de Android SDK
+        run: yes | flutter doctor --android-licenses || true
+
+      - name: Generar local.properties para Gradle
+        run: |
+          mkdir -p android
+          echo "flutter.sdk=$FLUTTER_ROOT" > android/local.properties
+          echo "sdk.dir=$ANDROID_HOME" >> android/local.properties
+          echo "flutter.versionCode=1" >> android/local.properties
+          echo "flutter.versionName=1.0.0" >> android/local.properties
+
       - name: Comprobar Entorno de Flutter
         run: flutter doctor -v
 
@@ -37,7 +51,7 @@ jobs:
         run: flutter pub get
 
       - name: Compilar APK en Modo Release
-        run: flutter build apk --release
+        run: flutter build apk --release --verbose
 
       - name: Renombrar APK a MiraiPlay-release.apk
         run: |
