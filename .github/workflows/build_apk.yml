@@ -1,0 +1,52 @@
+name: Compilar APK MiraiPlay
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: Compilar MiraiPlay Release APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Clonar el Repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Configurar Flutter (Canal Stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+          cache-key: 'flutter-:os:-:channel:-:version:'
+
+      - name: Comprobar Entorno de Flutter
+        run: flutter doctor -v
+
+      - name: Descargar Dependencias del Proyecto
+        run: flutter pub get
+
+      - name: Compilar APK en Modo Release
+        run: flutter build apk --release
+
+      - name: Renombrar APK a MiraiPlay-release.apk
+        run: |
+          mkdir -p build/app/outputs/flutter-apk/release
+          cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/MiraiPlay-release.apk
+
+      - name: Subir APK como Artefacto de GitHub
+        uses: actions/upload-artifact@v4
+        with:
+          name: MiraiPlay-release-apk
+          path: build/app/outputs/flutter-apk/MiraiPlay-release.apk
+          retention-days: 14

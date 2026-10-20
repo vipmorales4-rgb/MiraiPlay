@@ -1,0 +1,6 @@
+{
+  "name": "MiraiPlay - Android TV & Mobile Streaming Client",
+  "description": "Suite de desarrollo, emulador interactivo D-Pad y proyecto Flutter completo listo para compilar para Android TV (Caixun) y Móvil con InAppWebView y AdBlocker JS avanzado.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
