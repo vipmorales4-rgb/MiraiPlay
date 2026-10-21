@@ -43,6 +43,18 @@ jobs:
             keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
 
+      - name: Generar Gradle Wrapper oficial de Flutter
+        run: |
+          mkdir -p temp_wrapper
+          cd temp_wrapper
+          flutter create --platforms=android dummy_app
+          cp dummy_app/android/gradlew ../android/
+          cp dummy_app/android/gradlew.bat ../android/
+          cp -r dummy_app/android/gradle/wrapper ../android/gradle/
+          chmod +x ../android/gradlew
+          cd ..
+          rm -rf temp_wrapper
+
       - name: Asegurar local.properties correcto
         run: |
           mkdir -p android
@@ -59,7 +71,7 @@ jobs:
         run: flutter pub get
 
       - name: Compilar APK en Modo Release
-        run: flutter build apk --release --verbose
+        run: flutter build apk --release
 
       - name: Renombrar APK a MiraiPlay-release.apk
         run: |

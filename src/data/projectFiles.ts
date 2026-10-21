@@ -206,36 +206,24 @@ include ":app"`
     path: 'android/build.gradle',
     category: 'android',
     language: 'groovy',
-    description: 'Gradle raíz con exclusión de tarea R8 conflictiva para flutter_inappwebview y layout.buildDirectory moderno.',
-    content: `buildscript {
-    ext.kotlin_version = '1.9.24'
+    description: 'Gradle raíz canónico de Flutter sin métodos incompatibles de Groovy.',
+    content: `allprojects {
     repositories {
         google()
         mavenCentral()
     }
 }
 
-allprojects {
-    repositories {
-        google()
-        mavenCentral()
-    }
-}
-
-// Prevenir fallo de R8 en flutter_inappwebview durante assembleRelease
-gradle.startParameter.excludedTaskNames.add(":flutter_inappwebview:minifyReleaseWithR8")
-
-rootProject.layout.buildDirectory.value(rootProject.layout.buildDirectory.dir("../build").get())
-
+rootProject.buildDir = '../build'
 subprojects {
-    project.layout.buildDirectory.value(rootProject.layout.buildDirectory.dir(project.name).get())
+    project.buildDir = "\${rootProject.buildDir}/\${project.name}"
 }
 subprojects {
     project.evaluationDependsOn(':app')
 }
 
 tasks.register("clean", Delete) {
-    delete rootProject.layout.buildDirectory
+    delete rootProject.buildDir
 }
 `
   },
@@ -289,29 +277,11 @@ android {
         multiDexEnabled true
     }
 
-    signingConfigs {
-        debug {
-            def debugKeystore = file("\${System.getProperty('user.home')}/.android/debug.keystore")
-            if (debugKeystore.exists()) {
-                storeFile debugKeystore
-                storePassword "android"
-                keyAlias "androiddebugkey"
-                keyPassword "android"
-            }
-        }
-    }
-
     buildTypes {
         release {
-            signingConfig signingConfigs.debug
+            signingConfig = signingConfigs.debug
             minifyEnabled false
             shrinkResources false
-        }
-    }
-
-    packaging {
-        resources {
-            excludes += '/META-INF/{AL2.0,LGPL2.1}'
         }
     }
 }
@@ -331,13 +301,10 @@ dependencies {
     path: 'android/gradle.properties',
     category: 'android',
     language: 'properties',
-    description: 'Propiedades de compatibilidad con AGP 8/9, legacy variant API y desactivación de newDsl problemático.',
+    description: 'Propiedades de JVM y AndroidX optimizadas.',
     content: `org.gradle.jvmargs=-Xmx4096M -XX:MaxMetaspaceSize=1024M -XX:+HeapDumpOnOutOfMemoryError
 android.useAndroidX=true
 android.enableJetifier=true
-android.enableLegacyVariantApi=true
-android.newDsl=false
-android.builtInKotlin=false
 `
   },
   {
@@ -1943,7 +1910,7 @@ class AdBlockEngine {
     path: '.github/workflows/build_apk.yml',
     category: 'ci_cd',
     language: 'yaml',
-    description: 'Pipeline de GitHub Actions con Java 17, generación de debug.keystore y compilación release.',
+    description: 'Pipeline de GitHub Actions con Java 17, generación automática de Gradle Wrapper y APK release.',
     content: `name: Compilar APK MiraiPlay
 
 on:
@@ -1989,6 +1956,18 @@ jobs:
             keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
 
+      - name: Generar Gradle Wrapper oficial de Flutter
+        run: |
+          mkdir -p temp_wrapper
+          cd temp_wrapper
+          flutter create --platforms=android dummy_app
+          cp dummy_app/android/gradlew ../android/
+          cp dummy_app/android/gradlew.bat ../android/
+          cp -r dummy_app/android/gradle/wrapper ../android/gradle/
+          chmod +x ../android/gradlew
+          cd ..
+          rm -rf temp_wrapper
+
       - name: Asegurar local.properties correcto
         run: |
           mkdir -p android
@@ -2005,7 +1984,7 @@ jobs:
         run: flutter pub get
 
       - name: Compilar APK en Modo Release
-        run: flutter build apk --release --verbose
+        run: flutter build apk --release
 
       - name: Renombrar APK a MiraiPlay-release.apk
         run: |
