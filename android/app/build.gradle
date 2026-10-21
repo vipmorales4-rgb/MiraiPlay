@@ -43,7 +43,13 @@ android {
 
     signingConfigs {
         debug {
-            // Keystore de debug por defecto
+            def debugKeystore = file("${System.getProperty('user.home')}/.android/debug.keystore")
+            if (debugKeystore.exists()) {
+                storeFile debugKeystore
+                storePassword "android"
+                keyAlias "androiddebugkey"
+                keyPassword "android"
+            }
         }
     }
 
@@ -52,6 +58,12 @@ android {
             signingConfig signingConfigs.debug
             minifyEnabled false
             shrinkResources false
+        }
+    }
+
+    packaging {
+        resources {
+            excludes += '/META-INF/{AL2.0,LGPL2.1}'
         }
     }
 }

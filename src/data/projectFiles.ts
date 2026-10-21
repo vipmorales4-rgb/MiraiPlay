@@ -206,7 +206,7 @@ include ":app"`
     path: 'android/build.gradle',
     category: 'android',
     language: 'groovy',
-    description: 'Gradle raíz con ext.kotlin_version = 1.9.24 para compatibilidad universal con plugins de Flutter.',
+    description: 'Gradle raíz con exclusión de tarea R8 conflictiva para flutter_inappwebview y layout.buildDirectory moderno.',
     content: `buildscript {
     ext.kotlin_version = '1.9.24'
     repositories {
@@ -222,17 +222,22 @@ allprojects {
     }
 }
 
-rootProject.buildDir = '../build'
+// Prevenir fallo de R8 en flutter_inappwebview durante assembleRelease
+gradle.startParameter.excludedTaskNames.add(":flutter_inappwebview:minifyReleaseWithR8")
+
+rootProject.layout.buildDirectory.value(rootProject.layout.buildDirectory.dir("../build").get())
+
 subprojects {
-    project.buildDir = "\${rootProject.buildDir}/\${project.name}"
+    project.layout.buildDirectory.value(rootProject.layout.buildDirectory.dir(project.name).get())
 }
 subprojects {
     project.evaluationDependsOn(':app')
 }
 
 tasks.register("clean", Delete) {
-    delete rootProject.buildDir
-}`
+    delete rootProject.layout.buildDirectory
+}
+`
   },
   {
     id: 'app_gradle',
@@ -240,7 +245,7 @@ tasks.register("clean", Delete) {
     path: 'android/app/build.gradle',
     category: 'android',
     language: 'groovy',
-    description: 'Gradle de aplicación con Java 17, multidex, namespace y plugin Kotlin sincronizado.',
+    description: 'Gradle de aplicación con Java 17, multidex, namespace y firmado debug automatizado.',
     content: `plugins {
     id "com.android.application"
     id "org.jetbrains.kotlin.android"
@@ -286,7 +291,13 @@ android {
 
     signingConfigs {
         debug {
-            // Keystore de debug por defecto
+            def debugKeystore = file("\${System.getProperty('user.home')}/.android/debug.keystore")
+            if (debugKeystore.exists()) {
+                storeFile debugKeystore
+                storePassword "android"
+                keyAlias "androiddebugkey"
+                keyPassword "android"
+            }
         }
     }
 
@@ -297,6 +308,12 @@ android {
             shrinkResources false
         }
     }
+
+    packaging {
+        resources {
+            excludes += '/META-INF/{AL2.0,LGPL2.1}'
+        }
+    }
 }
 
 flutter {
@@ -305,7 +322,8 @@ flutter {
 
 dependencies {
     implementation "androidx.multidex:multidex:2.0.1"
-}`
+}
+`
   },
   {
     id: 'gradle_properties',
@@ -313,10 +331,14 @@ dependencies {
     path: 'android/gradle.properties',
     category: 'android',
     language: 'properties',
-    description: 'Configuración de JVM y AndroidX/Jetifier para compatibilidad con bibliotecas WebKit.',
+    description: 'Propiedades de compatibilidad con AGP 8/9, legacy variant API y desactivación de newDsl problemático.',
     content: `org.gradle.jvmargs=-Xmx4096M -XX:MaxMetaspaceSize=1024M -XX:+HeapDumpOnOutOfMemoryError
 android.useAndroidX=true
-android.enableJetifier=true`
+android.enableJetifier=true
+android.enableLegacyVariantApi=true
+android.newDsl=false
+android.builtInKotlin=false
+`
   },
   {
     id: 'gradle_wrapper',
@@ -1921,7 +1943,7 @@ class AdBlockEngine {
     path: '.github/workflows/build_apk.yml',
     category: 'ci_cd',
     language: 'yaml',
-    description: 'Pipeline de GitHub Actions con Java 17, FLUTTER_SDK_DIR dinámico y Flutter stable.',
+    description: 'Pipeline de GitHub Actions con Java 17, generación de debug.keystore y compilación release.',
     content: `name: Compilar APK MiraiPlay
 
 on:
@@ -1960,10 +1982,17 @@ jobs:
       - name: Aceptar Licencias de Android SDK
         run: yes | flutter doctor --android-licenses || true
 
+      - name: Generar Debug Keystore para firmado de Release
+        run: |
+          mkdir -p ~/.android
+          if [ ! -f ~/.android/debug.keystore ]; then
+            keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
       - name: Asegurar local.properties correcto
         run: |
           mkdir -p android
-          FLUTTER_SDK_DIR="$(dirname $(dirname $(which flutter)))"
+          FLUTTER_SDK_DIR="\$(dirname \$(dirname \$(which flutter)))"
           echo "flutter.sdk=\$FLUTTER_SDK_DIR" > android/local.properties
           if [ -n "\$ANDROID_HOME" ]; then
             echo "sdk.dir=\$ANDROID_HOME" >> android/local.properties
@@ -1976,7 +2005,7 @@ jobs:
         run: flutter pub get
 
       - name: Compilar APK en Modo Release
-        run: flutter build apk --release
+        run: flutter build apk --release --verbose
 
       - name: Renombrar APK a MiraiPlay-release.apk
         run: |
@@ -1988,7 +2017,8 @@ jobs:
         with:
           name: MiraiPlay-release-apk
           path: build/app/outputs/flutter-apk/MiraiPlay-release.apk
-          retention-days: 14`
+          retention-days: 14
+`
   },
   {
     id: 'readme',
