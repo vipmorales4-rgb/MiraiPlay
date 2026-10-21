@@ -14,12 +14,14 @@ import {
   CornerDownLeft, 
   Sliders, 
   Volume2, 
-  ExternalLink,
-  Film,
+  Search,
+  Star,
+  Bookmark,
+  Trash2,
   Sparkles,
-  AlertTriangle,
   CheckCircle2,
-  X
+  X,
+  Film
 } from 'lucide-react';
 
 interface AnimeItem {
@@ -31,6 +33,13 @@ interface AnimeItem {
   genre: string;
   rating: string;
   synopsis: string;
+}
+
+interface FavoriteItem {
+  id: string;
+  title: string;
+  url: string;
+  savedAt: string;
 }
 
 const SAMPLE_ANIMES: AnimeItem[] = [
@@ -103,26 +112,50 @@ export const TvSimulator: React.FC = () => {
   const [isPlayingVideo, setIsPlayingVideo] = useState<boolean>(false);
   const [showExitDialog, setShowExitDialog] = useState<boolean>(false);
   const [blockedAdsCount, setBlockedAdsCount] = useState<number>(14);
-  const [activeAdNotification, setActiveAdNotification] = useState<string | null>(null);
+  const [activeToast, setActiveToast] = useState<{ text: string; isFav?: boolean } | null>(null);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [historyStack, setHistoryStack] = useState<string[]>(['home']);
 
+  // Nuevas funcionalidades: Buscador y Favoritos
+  const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [showFavoritesModal, setShowFavoritesModal] = useState<boolean>(false);
+  const [favorites, setFavorites] = useState<FavoriteItem[]>([
+    {
+      id: 'solo-leveling',
+      title: 'Solo Leveling: Arise',
+      url: 'https://jkanime.net/solo-leveling/',
+      savedAt: '20/10 19:45'
+    },
+    {
+      id: 'demon-slayer',
+      title: 'Kimetsu no Yaiba: Hashira Arc',
+      url: 'https://jkanime.net/kimetsu-no-yaiba-hashira-geiko-hen/',
+      savedAt: '20/10 20:12'
+    }
+  ]);
+
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Trigger brief notification when an ad is blocked
-  const triggerBlockedAd = (reason: string) => {
-    setBlockedAdsCount(prev => prev + 1);
-    setActiveAdNotification(reason);
+  const currentAnimeId = selectedAnime ? selectedAnime.id : SAMPLE_ANIMES[focusedIndex]?.id;
+  const isCurrentFavorite = favorites.some(f => f.id === currentAnimeId);
+
+  // Mostrar notificación breve tipo SnackBar
+  const showToast = (text: string, isFav = false) => {
+    setActiveToast({ text, isFav });
     setTimeout(() => {
-      setActiveAdNotification(null);
-    }, 2800);
+      setActiveToast(null);
+    }, 2500);
   };
 
   // Keyboard navigation for TV D-Pad remote control emulation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      // Avoid hijacking if user is typing in input or textarea
       if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) {
+        if (e.key === 'Escape') {
+          setIsSearchOpen(false);
+        }
         return;
       }
 
@@ -149,11 +182,14 @@ export const TvSimulator: React.FC = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [focusedIndex, isPlayingVideo, historyStack, showExitDialog]);
+  }, [focusedIndex, isPlayingVideo, historyStack, showExitDialog, isSearchOpen, showFavoritesModal]);
 
   const handleSelectCurrent = () => {
     if (showExitDialog) {
       setShowExitDialog(false);
+      return;
+    }
+    if (showFavoritesModal) {
       return;
     }
     if (isPlayingVideo) {
@@ -163,10 +199,18 @@ export const TvSimulator: React.FC = () => {
     setSelectedAnime(current);
     setIsPlayingVideo(true);
     setHistoryStack(prev => [...prev, `anime-${current.id}`]);
-    triggerBlockedAd(`Pop-up y redirect en player "${current.server}" neutralizados`);
+    setBlockedAdsCount(prev => prev + 2);
   };
 
   const handleBackNavigation = () => {
+    if (isSearchOpen) {
+      setIsSearchOpen(false);
+      return;
+    }
+    if (showFavoritesModal) {
+      setShowFavoritesModal(false);
+      return;
+    }
     if (showExitDialog) {
       setShowExitDialog(false);
       return;
@@ -180,25 +224,58 @@ export const TvSimulator: React.FC = () => {
     if (historyStack.length > 1) {
       setHistoryStack(prev => prev.slice(0, -1));
     } else {
-      // At root: show PopScope TV exit confirmation dialog
       setShowExitDialog(true);
     }
   };
 
   const handleReload = () => {
     setIsRefreshing(true);
-    triggerBlockedAd('3 scripts de rastreo eliminados en recarga');
+    showToast('Página recargada • AdBlock activo');
     setTimeout(() => {
       setIsRefreshing(false);
-    }, 700);
+    }, 600);
   };
 
   const handleHome = () => {
     setIsPlayingVideo(false);
     setSelectedAnime(null);
     setShowExitDialog(false);
+    setShowFavoritesModal(false);
+    setIsSearchOpen(false);
     setHistoryStack(['home']);
     setFocusedIndex(0);
+  };
+
+  // Toggle Favorito Rápido (Sin preguntas)
+  const handleToggleFavorite = () => {
+    const current = selectedAnime || SAMPLE_ANIMES[focusedIndex];
+    if (!current) return;
+
+    if (favorites.some(f => f.id === current.id)) {
+      setFavorites(prev => prev.filter(f => f.id !== current.id));
+      showToast(`Eliminado de Favoritos: ${current.title}`, false);
+    } else {
+      const newFav: FavoriteItem = {
+        id: current.id,
+        title: current.title,
+        url: `https://jkanime.net/${current.id}/`,
+        savedAt: 'Ahora mismo'
+      };
+      setFavorites(prev => [newFav, ...prev]);
+      showToast(`Guardado en Favoritos: ${current.title}`, true);
+    }
+  };
+
+  // Ejecutar Búsqueda
+  const handleExecuteSearch = (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    if (!searchQuery.trim()) return;
+
+    const query = searchQuery.trim();
+    setIsSearchOpen(false);
+    showToast(`Buscando "${query}" en jkanime.net/buscar/${encodeURIComponent(query)}/`);
+    setHistoryStack(prev => [...prev, `search-${query}`]);
+    setSearchQuery('');
   };
 
   return (
@@ -211,7 +288,7 @@ export const TvSimulator: React.FC = () => {
             <h2 className="text-white font-bold text-base flex items-center gap-2">
               <span>Emulador en Tiempo Real MiraiPlay</span>
               <span className="text-[11px] bg-cyan-500/20 text-cyan-400 px-2.5 py-0.5 rounded-full font-mono uppercase tracking-wider">
-                Motor Flutter TV
+                Buscador + Favoritos
               </span>
             </h2>
             <p className="text-xs text-slate-400">
@@ -251,7 +328,7 @@ export const TvSimulator: React.FC = () => {
 
       {/* Main Viewport & D-Pad Remote Container */}
       <div className="w-full max-w-6xl grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Screen Area (Col 8 or 9) */}
+        {/* Screen Area */}
         <div className={`${deviceMode === 'tv' ? 'lg:col-span-8' : 'lg:col-span-7 flex justify-center'} w-full`}>
           <div
             className={`relative bg-[#0D0E12] rounded-3xl border-2 border-slate-800 shadow-2xl shadow-cyan-950/40 overflow-hidden transition-all duration-300 ${
@@ -260,67 +337,142 @@ export const TvSimulator: React.FC = () => {
                 : 'w-[360px] h-[640px] max-w-full'
             }`}
           >
-            {/* TV Screen Glass Reflection effect */}
+            {/* Screen Glass effect */}
             <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-cyan-500/[0.02] to-white/[0.04] pointer-events-none z-20" />
 
-            {/* Top Bar - Exact MiraiPlay Flutter Cinema Bar */}
-            <div className="h-12 bg-[#0D0E12] border-b border-[#1E2230] px-4 flex items-center justify-between z-30 relative select-none">
-              <div className="flex items-center gap-2">
-                <div className="px-2 py-0.5 rounded bg-gradient-to-r from-cyan-400 to-blue-600 text-[#0D0E12] text-[11px] font-black tracking-widest">
-                  MIRAI
-                </div>
-                <span className="text-white font-bold text-sm tracking-wider">PLAY</span>
-                
-                {/* Shield badge */}
-                <div className="ml-3 hidden sm:flex items-center gap-1.5 bg-[#14272D] border border-cyan-500/40 px-2 py-0.5 rounded-full">
-                  <ShieldCheck className="w-3.5 h-3.5 text-cyan-400" />
-                  <span className="text-[10px] font-bold text-cyan-400">
-                    ADBLOCK ({blockedAdsCount})
-                  </span>
-                </div>
-              </div>
+            {/* Top Bar - With Search Bar and Quick Favorite Button */}
+            <div className="h-14 bg-[#0D0E12] border-b border-[#1E2230] px-3 flex items-center justify-between z-30 relative select-none">
+              {isSearchOpen ? (
+                /* Search Field View */
+                <form onSubmit={handleExecuteSearch} className="flex-1 flex items-center gap-2">
+                  <Search className="w-4 h-4 text-cyan-400 flex-shrink-0" />
+                  <input
+                    ref={searchInputRef}
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Escribe el nombre del anime..."
+                    autoFocus
+                    className="flex-1 bg-transparent text-xs text-white placeholder-slate-500 focus:outline-hidden"
+                  />
+                  <button
+                    type="submit"
+                    className="px-3 py-1 bg-cyan-400 text-[#0D0E12] text-[10px] font-black rounded-lg hover:bg-cyan-300 transition"
+                  >
+                    BUSCAR
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsSearchOpen(false)}
+                    className="p-1 text-slate-400 hover:text-white"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </form>
+              ) : (
+                /* Standard Top Bar View */
+                <>
+                  <div className="flex items-center gap-2">
+                    <div className="px-2 py-0.5 rounded bg-gradient-to-r from-cyan-400 to-blue-600 text-[#0D0E12] text-[11px] font-black tracking-widest">
+                      MIRAI
+                    </div>
+                    <span className="text-white font-bold text-sm tracking-wider">PLAY</span>
+                    
+                    {/* Shield badge */}
+                    <div className="ml-2 hidden sm:flex items-center gap-1.5 bg-[#14272D] border border-cyan-500/40 px-2 py-0.5 rounded-full">
+                      <ShieldCheck className="w-3.5 h-3.5 text-cyan-400" />
+                      <span className="text-[10px] font-bold text-cyan-400">
+                        {blockedAdsCount}
+                      </span>
+                    </div>
+                  </div>
 
-              {/* URL & Action buttons */}
-              <div className="flex items-center gap-1">
-                <span className="text-[11px] text-slate-400 bg-[#141721] px-2 py-1 rounded hidden md:inline font-mono">
-                  https://jkanime.net{isPlayingVideo ? `/ver/${selectedAnime?.id}` : '/'}
-                </span>
-                <button
-                  onClick={handleHome}
-                  title="Inicio"
-                  className="p-1.5 rounded-lg text-slate-300 hover:text-cyan-400 hover:bg-slate-800/80 transition"
-                >
-                  <Home className="w-4 h-4" />
-                </button>
-                <button
-                  onClick={handleReload}
-                  title="Recargar"
-                  className="p-1.5 rounded-lg text-slate-300 hover:text-cyan-400 hover:bg-slate-800/80 transition"
-                >
-                  <RotateCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-cyan-400' : ''}`} />
-                </button>
-                <button
-                  onClick={handleBackNavigation}
-                  title="Volver / Salir"
-                  className="p-1.5 rounded-lg text-rose-400 hover:text-rose-300 hover:bg-rose-950/40 transition"
-                >
-                  <Power className="w-4 h-4" />
-                </button>
-              </div>
+                  {/* Actions: Search, Favorite, List, Home, Reload, Exit */}
+                  <div className="flex items-center gap-1">
+                    {/* 1. Buscador */}
+                    <button
+                      onClick={() => {
+                        setIsSearchOpen(true);
+                        setTimeout(() => searchInputRef.current?.focus(), 50);
+                      }}
+                      title="Buscar Anime"
+                      className="p-1.5 rounded-lg text-slate-300 hover:text-cyan-400 hover:bg-slate-800 transition"
+                    >
+                      <Search className="w-4 h-4" />
+                    </button>
+
+                    {/* 2. Guardar / Quitar Favorito Rápido */}
+                    <button
+                      onClick={handleToggleFavorite}
+                      title={isCurrentFavorite ? 'Quitar de Favoritos' : 'Guardar en Favoritos (Rápido)'}
+                      className={`p-1.5 rounded-lg transition ${
+                        isCurrentFavorite 
+                          ? 'text-cyan-400 bg-cyan-950/40' 
+                          : 'text-slate-400 hover:text-cyan-400 hover:bg-slate-800'
+                      }`}
+                    >
+                      <Star className={`w-4 h-4 ${isCurrentFavorite ? 'fill-current' : ''}`} />
+                    </button>
+
+                    {/* 3. Ver Lista de Favoritos */}
+                    <button
+                      onClick={() => setShowFavoritesModal(true)}
+                      title="Ver lista de favoritos"
+                      className="p-1.5 rounded-lg text-slate-300 hover:text-cyan-400 hover:bg-slate-800 transition relative"
+                    >
+                      <Bookmark className="w-4 h-4" />
+                      {favorites.length > 0 && (
+                        <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-cyan-400" />
+                      )}
+                    </button>
+
+                    {/* 4. Inicio */}
+                    <button
+                      onClick={handleHome}
+                      title="Inicio"
+                      className="p-1.5 rounded-lg text-slate-300 hover:text-cyan-400 hover:bg-slate-800 transition"
+                    >
+                      <Home className="w-4 h-4" />
+                    </button>
+
+                    {/* 5. Recargar */}
+                    <button
+                      onClick={handleReload}
+                      title="Recargar"
+                      className="p-1.5 rounded-lg text-slate-300 hover:text-cyan-400 hover:bg-slate-800 transition"
+                    >
+                      <RotateCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-cyan-400' : ''}`} />
+                    </button>
+
+                    {/* 6. Salir */}
+                    <button
+                      onClick={handleBackNavigation}
+                      title="Volver / Salir"
+                      className="p-1.5 rounded-lg text-rose-400 hover:text-rose-300 hover:bg-rose-950/40 transition"
+                    >
+                      <Power className="w-4 h-4" />
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
 
-            {/* AdBlock Notification Floating Toast */}
-            {activeAdNotification && (
-              <div className="absolute top-14 right-4 z-40 bg-cyan-950/90 border border-cyan-400 text-cyan-200 text-xs px-3 py-1.5 rounded-lg shadow-lg backdrop-blur flex items-center gap-2 animate-bounce">
-                <ShieldCheck className="w-4 h-4 text-cyan-400 flex-shrink-0" />
-                <span>{activeAdNotification}</span>
+            {/* SnackBar Floating Toast Notification */}
+            {activeToast && (
+              <div className="absolute top-16 inset-x-4 mx-auto max-w-sm z-50 bg-[#141721] border border-cyan-400 text-cyan-200 text-xs px-3.5 py-2 rounded-xl shadow-2xl backdrop-blur flex items-center gap-2.5 animate-bounce">
+                {activeToast.isFav ? (
+                  <Star className="w-4 h-4 text-cyan-400 fill-current flex-shrink-0" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4 text-cyan-400 flex-shrink-0" />
+                )}
+                <span className="font-semibold truncate">{activeToast.text}</span>
               </div>
             )}
 
             {/* Main Screen Content */}
-            <div className="relative w-full h-[calc(100%-48px)] overflow-y-auto overflow-x-hidden p-4 text-white">
+            <div className="relative w-full h-[calc(100%-56px)] overflow-y-auto overflow-x-hidden p-4 text-white">
               {isPlayingVideo && selectedAnime ? (
-                /* Video Player Screen (Simulating JKAnime Player with Zero Ads) */
+                /* Player view */
                 <div className="w-full h-full flex flex-col gap-3">
                   <div className="relative w-full flex-1 bg-black rounded-xl overflow-hidden border border-cyan-500/30 flex items-center justify-center group">
                     <img
@@ -330,7 +482,6 @@ export const TvSimulator: React.FC = () => {
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black via-black/40 to-transparent" />
                     
-                    {/* Simulated Clean Player */}
                     <div className="relative z-10 flex flex-col items-center gap-3">
                       <div className="w-16 h-16 rounded-full bg-cyan-400 text-[#0D0E12] flex items-center justify-center shadow-lg shadow-cyan-400/40 animate-pulse cursor-pointer">
                         <Play className="w-8 h-8 fill-current ml-1" />
@@ -338,76 +489,81 @@ export const TvSimulator: React.FC = () => {
                       <span className="text-xs font-mono text-cyan-300 bg-black/60 px-3 py-1 rounded-full border border-cyan-500/40">
                         Reproduciendo: {selectedAnime.server}
                       </span>
-                      <span className="text-[11px] text-emerald-400 flex items-center gap-1">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        Tráfico Cleartext Activo • Cero Pop-Ups
-                      </span>
                     </div>
 
-                    {/* Fake Player bottom controls */}
                     <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black to-transparent p-3 flex items-center justify-between text-xs text-slate-300">
                       <div className="flex items-center gap-3">
                         <Play className="w-4 h-4 fill-current text-cyan-400" />
                         <Volume2 className="w-4 h-4 text-slate-300" />
                         <span>04:18 / 24:00</span>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <span className="bg-slate-800 text-[10px] px-2 py-0.5 rounded text-cyan-300 font-mono">
-                          1080p FHD
-                        </span>
-                      </div>
+                      <span className="bg-slate-800 text-[10px] px-2 py-0.5 rounded text-cyan-300 font-mono">
+                        1080p FHD
+                      </span>
                     </div>
                   </div>
 
-                  {/* Video meta */}
                   <div className="flex items-center justify-between bg-[#141721] p-3 rounded-xl border border-slate-800">
                     <div>
                       <h3 className="font-bold text-sm text-white">{selectedAnime.title}</h3>
                       <p className="text-xs text-cyan-400">{selectedAnime.episode}</p>
                     </div>
-                    <button
-                      onClick={handleBackNavigation}
-                      className="bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 text-xs px-3 py-1.5 rounded-lg hover:bg-cyan-500 hover:text-black transition flex items-center gap-1.5"
-                    >
-                      <CornerDownLeft className="w-3.5 h-3.5" />
-                      <span>Volver al Catálogo</span>
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={handleToggleFavorite}
+                        className={`text-xs px-3 py-1.5 rounded-lg border flex items-center gap-1.5 transition ${
+                          isCurrentFavorite
+                            ? 'bg-cyan-400 text-[#0D0E12] border-cyan-400 font-bold'
+                            : 'bg-slate-800 text-slate-200 border-slate-700 hover:border-cyan-400'
+                        }`}
+                      >
+                        <Star className={`w-3.5 h-3.5 ${isCurrentFavorite ? 'fill-current' : ''}`} />
+                        <span>{isCurrentFavorite ? 'En Favoritos' : 'Favorito'}</span>
+                      </button>
+
+                      <button
+                        onClick={handleBackNavigation}
+                        className="bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 text-xs px-3 py-1.5 rounded-lg hover:bg-cyan-500 hover:text-black transition flex items-center gap-1"
+                      >
+                        <CornerDownLeft className="w-3.5 h-3.5" />
+                        <span>Volver</span>
+                      </button>
+                    </div>
                   </div>
                 </div>
               ) : (
                 /* Home Catalog Screen */
                 <div className="flex flex-col gap-4">
-                  {/* Hero Showcase Banner */}
-                  <div className="relative rounded-2xl overflow-hidden border border-cyan-500/30 bg-gradient-to-r from-blue-950 via-[#141721] to-[#0D0E12] p-4 flex flex-col justify-end min-h-[140px]">
+                  <div className="relative rounded-2xl overflow-hidden border border-cyan-500/30 bg-gradient-to-r from-blue-950 via-[#141721] to-[#0D0E12] p-4 flex flex-col justify-end min-h-[130px]">
                     <div className="flex items-center gap-2 mb-1">
                       <Sparkles className="w-4 h-4 text-cyan-400" />
                       <span className="text-[11px] font-bold text-cyan-400 uppercase tracking-wider">
-                        Recomendado para Smart TV Caixun
+                        Buscador y Favoritos Integrados
                       </span>
                     </div>
                     <h1 className="text-lg md:text-xl font-black text-white leading-tight">
-                      JKAnime Visor Directo HD
+                      MiraiPlay Cinema Streaming
                     </h1>
                     <p className="text-xs text-slate-300 line-clamp-2 mt-1 max-w-xl">
-                      Navegación adaptada a control remoto D-Pad con bloqueo total de publicidad invasiva, redirecciones fraudulentas y capas transparentes.
+                      Usa la lupa para buscar animes en JKAnime o la estrella para guardar tus series preferidas en la memoria de tu TV Caixun.
                     </p>
                   </div>
 
-                  {/* Section Title */}
                   <div className="flex items-center justify-between">
                     <h2 className="text-xs font-bold text-slate-400 tracking-wider uppercase flex items-center gap-1.5">
                       <Film className="w-3.5 h-3.5 text-cyan-400" />
-                      <span>Últimos Episodios Agregados</span>
+                      <span>Catálogo de Episodios Recientes</span>
                     </h2>
                     <span className="text-[10px] text-slate-500">
-                      Usa las flechas del control o teclado para navegar
+                      D-Pad para navegar
                     </span>
                   </div>
 
-                  {/* Grid of anime episodes with D-Pad focus styling */}
                   <div className={`grid gap-3 ${deviceMode === 'tv' ? 'grid-cols-3' : 'grid-cols-2'}`}>
                     {SAMPLE_ANIMES.map((anime, idx) => {
                       const isFocused = focusedIndex === idx;
+                      const isFav = favorites.some(f => f.id === anime.id);
+
                       return (
                         <div
                           key={anime.id}
@@ -428,12 +584,13 @@ export const TvSimulator: React.FC = () => {
                               className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
                             />
                             <div className="absolute inset-0 bg-gradient-to-t from-[#0D0E12] via-transparent to-transparent" />
-                            <div className="absolute top-1.5 right-1.5 bg-black/70 backdrop-blur text-[10px] text-cyan-300 px-1.5 py-0.5 rounded font-mono font-bold">
-                              ★ {anime.rating}
+                            <div className="absolute top-1.5 right-1.5 bg-black/70 backdrop-blur text-[10px] text-cyan-300 px-1.5 py-0.5 rounded font-mono font-bold flex items-center gap-1">
+                              {isFav && <Star className="w-3 h-3 text-cyan-400 fill-current" />}
+                              <span>★ {anime.rating}</span>
                             </div>
                             {isFocused && (
                               <div className="absolute top-1.5 left-1.5 bg-cyan-400 text-[#0D0E12] text-[9px] font-black px-1.5 py-0.5 rounded shadow">
-                                FOCUS OK
+                                FOCUS
                               </div>
                             )}
                           </div>
@@ -455,10 +612,82 @@ export const TvSimulator: React.FC = () => {
               )}
             </div>
 
-            {/* PopScope Exit Confirmation Dialog Emulation */}
+            {/* Favorites Modal Sheet Emulation */}
+            {showFavoritesModal && (
+              <div className="absolute inset-0 bg-black/85 backdrop-blur-xs flex items-end sm:items-center justify-center p-3 z-50">
+                <div className="bg-[#141721] border border-cyan-400 rounded-2xl p-4 max-w-md w-full shadow-2xl flex flex-col max-h-[85%]">
+                  <div className="flex items-center justify-between pb-3 border-b border-slate-800">
+                    <div className="flex items-center gap-2">
+                      <Star className="w-4 h-4 text-cyan-400 fill-current" />
+                      <h3 className="text-sm font-bold text-white">Mis Favoritos ({favorites.length})</h3>
+                    </div>
+                    <button
+                      onClick={() => setShowFavoritesModal(false)}
+                      className="text-slate-400 hover:text-white"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  <div className="py-2 overflow-y-auto space-y-2 flex-1 my-2">
+                    {favorites.length === 0 ? (
+                      <div className="py-8 text-center text-xs text-slate-500">
+                        No tienes series guardadas en favoritos.
+                      </div>
+                    ) : (
+                      favorites.map(fav => (
+                        <div
+                          key={fav.id}
+                          className="p-2.5 rounded-xl bg-[#0D0E12] border border-slate-800 flex items-center justify-between gap-2"
+                        >
+                          <div
+                            onClick={() => {
+                              const item = SAMPLE_ANIMES.find(a => a.id === fav.id);
+                              if (item) {
+                                setSelectedAnime(item);
+                                setIsPlayingVideo(true);
+                                setShowFavoritesModal(false);
+                              }
+                            }}
+                            className="flex-1 cursor-pointer"
+                          >
+                            <h5 className="text-xs font-bold text-white hover:text-cyan-400 truncate">
+                              {fav.title}
+                            </h5>
+                            <span className="text-[10px] text-slate-500 font-mono">
+                              {fav.savedAt}
+                            </span>
+                          </div>
+
+                          <button
+                            onClick={() => {
+                              setFavorites(prev => prev.filter(f => f.id !== fav.id));
+                              showToast(`Eliminado de Favoritos: ${fav.title}`);
+                            }}
+                            className="text-rose-400 hover:text-rose-300 p-1.5"
+                            title="Eliminar de favoritos"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  <button
+                    onClick={() => setShowFavoritesModal(false)}
+                    className="w-full py-2 bg-slate-800 text-slate-200 text-xs font-bold rounded-xl hover:bg-slate-700 transition"
+                  >
+                    CERRAR
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Exit confirmation dialog */}
             {showExitDialog && (
               <div className="absolute inset-0 bg-black/85 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-                <div className="bg-[#141721] border border-cyan-400 rounded-2xl p-5 max-w-sm w-full text-center shadow-2xl shadow-cyan-900/50">
+                <div className="bg-[#141721] border border-cyan-400 rounded-2xl p-5 max-w-sm w-full text-center shadow-2xl">
                   <div className="w-12 h-12 rounded-full bg-cyan-500/20 text-cyan-400 flex items-center justify-center mx-auto mb-3">
                     <Tv className="w-6 h-6" />
                   </div>
@@ -466,12 +695,12 @@ export const TvSimulator: React.FC = () => {
                     ¿Deseas salir de MiraiPlay?
                   </h3>
                   <p className="text-xs text-slate-400 mb-5">
-                    Se cerrará la aplicación y volverás a la pantalla principal de tu televisor Caixun / Smart TV.
+                    Volverás al menú de tu televisor Caixun / Smart TV.
                   </p>
                   <div className="flex gap-2">
                     <button
                       onClick={() => setShowExitDialog(false)}
-                      className="flex-1 px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold hover:bg-slate-700 transition"
+                      className="flex-1 px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold hover:bg-slate-700"
                     >
                       CANCELAR
                     </button>
@@ -480,7 +709,7 @@ export const TvSimulator: React.FC = () => {
                         setShowExitDialog(false);
                         handleHome();
                       }}
-                      className="flex-1 px-4 py-2 rounded-xl bg-cyan-400 text-[#0D0E12] text-xs font-black hover:bg-cyan-300 transition shadow-lg shadow-cyan-400/30"
+                      className="flex-1 px-4 py-2 rounded-xl bg-cyan-400 text-[#0D0E12] text-xs font-black shadow-lg shadow-cyan-400/30"
                     >
                       SALIR
                     </button>
@@ -491,7 +720,7 @@ export const TvSimulator: React.FC = () => {
           </div>
         </div>
 
-        {/* Remote Control / D-Pad Panel (Col 4 or 5) */}
+        {/* Remote Control Panel */}
         <div className={`${deviceMode === 'tv' ? 'lg:col-span-4' : 'lg:col-span-5'} w-full flex flex-col gap-4`}>
           <div className="bg-[#141721] rounded-3xl p-5 border border-slate-800 shadow-xl">
             <div className="flex items-center justify-between mb-4 pb-3 border-b border-slate-800">
@@ -504,57 +733,58 @@ export const TvSimulator: React.FC = () => {
               </span>
             </div>
 
-            {/* Quick Action Top row */}
-            <div className="grid grid-cols-3 gap-2 mb-4">
+            {/* Quick Actions Top row: Search, Favorite, List */}
+            <div className="grid grid-cols-3 gap-2 mb-3">
               <button
-                onClick={handleHome}
-                title="Inicio"
+                onClick={() => {
+                  setIsSearchOpen(true);
+                  setTimeout(() => searchInputRef.current?.focus(), 50);
+                }}
                 className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl bg-[#0D0E12] hover:bg-cyan-950/40 text-slate-300 hover:text-cyan-400 border border-slate-800 transition"
               >
-                <Home className="w-4 h-4" />
-                <span className="text-[10px] font-bold">HOME</span>
+                <Search className="w-4 h-4" />
+                <span className="text-[10px] font-bold">BUSCAR</span>
               </button>
 
               <button
-                onClick={handleReload}
-                title="Recargar Página"
-                className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl bg-[#0D0E12] hover:bg-cyan-950/40 text-slate-300 hover:text-cyan-400 border border-slate-800 transition"
+                onClick={handleToggleFavorite}
+                className={`flex flex-col items-center justify-center gap-1 p-2 rounded-xl border transition ${
+                  isCurrentFavorite
+                    ? 'bg-cyan-950/60 text-cyan-400 border-cyan-400/60'
+                    : 'bg-[#0D0E12] text-slate-300 hover:text-cyan-400 border-slate-800'
+                }`}
               >
-                <RotateCw className="w-4 h-4" />
-                <span className="text-[10px] font-bold">RELOAD</span>
+                <Star className={`w-4 h-4 ${isCurrentFavorite ? 'fill-current' : ''}`} />
+                <span className="text-[10px] font-bold">FAVORITO</span>
               </button>
 
               <button
-                onClick={handleBackNavigation}
-                title="Atrás (PopScope)"
-                className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl bg-[#0D0E12] hover:bg-rose-950/40 text-rose-400 border border-slate-800 transition"
+                onClick={() => setShowFavoritesModal(true)}
+                className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl bg-[#0D0E12] hover:bg-cyan-950/40 text-slate-300 hover:text-cyan-400 border border-slate-800 transition"
               >
-                <CornerDownLeft className="w-4 h-4" />
-                <span className="text-[10px] font-bold">VOLVER</span>
+                <Bookmark className="w-4 h-4" />
+                <span className="text-[10px] font-bold">LISTA</span>
               </button>
             </div>
 
-            {/* Virtual Physical D-Pad Circle */}
+            {/* D-Pad Circle */}
             <div className="relative w-44 h-44 mx-auto my-3 bg-[#0D0E12] rounded-full border-4 border-slate-800 p-2 shadow-inner flex items-center justify-center">
-              {/* Up */}
               <button
                 onClick={() => setFocusedIndex(prev => (prev - 3 + SAMPLE_ANIMES.length) % SAMPLE_ANIMES.length)}
                 className="absolute top-2 inset-x-0 mx-auto w-12 h-10 flex items-center justify-center text-slate-400 hover:text-cyan-400 hover:bg-slate-800/80 rounded-t-xl transition active:scale-95"
-                title="Arriba (Scroll -180px)"
+                title="Arriba"
               >
                 <ArrowUp className="w-5 h-5" />
               </button>
 
-              {/* Down */}
               <button
                 onClick={() => setFocusedIndex(prev => (prev + 3) % SAMPLE_ANIMES.length)}
                 className="absolute bottom-2 inset-x-0 mx-auto w-12 h-10 flex items-center justify-center text-slate-400 hover:text-cyan-400 hover:bg-slate-800/80 rounded-b-xl transition active:scale-95"
-                title="Abajo (Scroll +180px)"
+                title="Abajo"
               >
                 <ArrowDown className="w-5 h-5" />
               </button>
 
-              {/* Left */}
               <button
                 onClick={() => setFocusedIndex(prev => (prev - 1 + SAMPLE_ANIMES.length) % SAMPLE_ANIMES.length)}
                 className="absolute left-2 inset-y-0 my-auto w-10 h-12 flex items-center justify-center text-slate-400 hover:text-cyan-400 hover:bg-slate-800/80 rounded-l-xl transition active:scale-95"
@@ -563,7 +793,6 @@ export const TvSimulator: React.FC = () => {
                 <ArrowLeft className="w-5 h-5" />
               </button>
 
-              {/* Right */}
               <button
                 onClick={() => setFocusedIndex(prev => (prev + 1) % SAMPLE_ANIMES.length)}
                 className="absolute right-2 inset-y-0 my-auto w-10 h-12 flex items-center justify-center text-slate-400 hover:text-cyan-400 hover:bg-slate-800/80 rounded-r-xl transition active:scale-95"
@@ -572,43 +801,37 @@ export const TvSimulator: React.FC = () => {
                 <ArrowRight className="w-5 h-5" />
               </button>
 
-              {/* Center OK Button */}
               <button
                 onClick={handleSelectCurrent}
                 className="w-16 h-16 rounded-full bg-gradient-to-tr from-cyan-500 to-blue-600 text-[#0D0E12] font-black text-sm flex items-center justify-center shadow-lg shadow-cyan-500/30 hover:scale-105 active:scale-95 transition"
-                title="OK / Reproducir"
+                title="OK"
               >
                 OK
               </button>
             </div>
 
-            {/* Keyboard Hints */}
-            <div className="mt-3 bg-[#0D0E12] p-3 rounded-xl border border-slate-800 text-[11px] text-slate-400 space-y-1">
-              <div className="font-semibold text-slate-300 flex items-center gap-1.5 mb-1">
-                <span>Atajos de teclado activos:</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Navegar D-Pad:</span>
-                <span className="font-mono text-cyan-300">↑ ↓ ← →</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Seleccionar / Play:</span>
-                <span className="font-mono text-cyan-300">ENTER</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Volver / PopScope:</span>
-                <span className="font-mono text-cyan-300">ESC / BACKSPACE</span>
-              </div>
-            </div>
-
-            {/* Test Trigger Pop-up ad to showcase AdBlocker */}
-            <div className="mt-4 pt-3 border-t border-slate-800 flex flex-col gap-2">
+            {/* Back, Home, Reload bottom row */}
+            <div className="grid grid-cols-3 gap-2 mt-3 pt-3 border-t border-slate-800">
               <button
-                onClick={() => triggerBlockedAd('Simulación: Intento de Pop-up neutralizado')}
-                className="w-full py-2 px-3 rounded-xl bg-cyan-950/40 border border-cyan-500/30 hover:bg-cyan-900/40 text-cyan-300 text-xs font-semibold flex items-center justify-center gap-2 transition"
+                onClick={handleHome}
+                className="py-1.5 rounded-lg bg-[#0D0E12] text-slate-300 hover:text-cyan-400 text-xs font-semibold flex items-center justify-center gap-1"
               >
-                <ShieldCheck className="w-4 h-4 text-cyan-400" />
-                <span>Simular Pop-up Invasivo (Test)</span>
+                <Home className="w-3.5 h-3.5" />
+                <span>Home</span>
+              </button>
+              <button
+                onClick={handleReload}
+                className="py-1.5 rounded-lg bg-[#0D0E12] text-slate-300 hover:text-cyan-400 text-xs font-semibold flex items-center justify-center gap-1"
+              >
+                <RotateCw className="w-3.5 h-3.5" />
+                <span>Reload</span>
+              </button>
+              <button
+                onClick={handleBackNavigation}
+                className="py-1.5 rounded-lg bg-[#0D0E12] text-rose-400 text-xs font-semibold flex items-center justify-center gap-1"
+              >
+                <CornerDownLeft className="w-3.5 h-3.5" />
+                <span>Atrás</span>
               </button>
             </div>
           </div>

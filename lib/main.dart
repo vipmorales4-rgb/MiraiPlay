@@ -55,6 +55,19 @@ class MiraiPlayApp extends StatelessWidget {
             letterSpacing: 1.1,
           ),
         ),
+        snackBarTheme: SnackBarThemeData(
+          backgroundColor: const Color(0xFF141721),
+          contentTextStyle: const TextStyle(
+            color: Colors.white,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: const BorderSide(color: Color(0xFF00F0FF), width: 1),
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
         dialogTheme: DialogTheme(
           backgroundColor: const Color(0xFF141721),
           shape: RoundedRectangleBorder(
