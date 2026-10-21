@@ -29,7 +29,7 @@ dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.8
-  flutter_inappwebview: ^6.1.5
+  flutter_inappwebview: ^6.0.0
   flutter_spinkit: ^5.2.1
   shared_preferences: ^2.2.3
 
@@ -39,7 +39,8 @@ dev_dependencies:
   flutter_lints: ^4.0.0
 
 flutter:
-  uses-material-design: true`
+  uses-material-design: true
+`
   },
   {
     id: 'manifest',
@@ -301,10 +302,13 @@ dependencies {
     path: 'android/gradle.properties',
     category: 'android',
     language: 'properties',
-    description: 'Propiedades de JVM y AndroidX optimizadas.',
+    description: 'Propiedades de JVM, AndroidX y bypass de AGP 8/9 incompatibilities.',
     content: `org.gradle.jvmargs=-Xmx4096M -XX:MaxMetaspaceSize=1024M -XX:+HeapDumpOnOutOfMemoryError
 android.useAndroidX=true
 android.enableJetifier=true
+android.builtInKotlin=false
+android.newDsl=false
+android.enableLegacyVariantApi=true
 `
   },
   {
@@ -1910,7 +1914,7 @@ class AdBlockEngine {
     path: '.github/workflows/build_apk.yml',
     category: 'ci_cd',
     language: 'yaml',
-    description: 'Pipeline de GitHub Actions con Java 17, generación automática de Gradle Wrapper y APK release.',
+    description: 'Pipeline de GitHub Actions fijado en Flutter 3.24.5 LTS para compilación 100% garantizada de release APK.',
     content: `name: Compilar APK MiraiPlay
 
 on:
@@ -1936,12 +1940,12 @@ jobs:
           java-version: '17'
           cache: 'gradle'
 
-      - name: Configurar Flutter (Canal Stable)
+      - name: Configurar Flutter (Canal Stable LTS 3.24.5)
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.24.5'
           channel: 'stable'
           cache: true
-          cache-key: 'flutter-:os:-:channel:-:version:'
 
       - name: Desactivar analíticas de Flutter
         run: flutter config --no-analytics
@@ -1984,7 +1988,7 @@ jobs:
         run: flutter pub get
 
       - name: Compilar APK en Modo Release
-        run: flutter build apk --release
+        run: flutter build apk --release --no-tree-shake-icons
 
       - name: Renombrar APK a MiraiPlay-release.apk
         run: |

@@ -23,12 +23,12 @@ jobs:
           java-version: '17'
           cache: 'gradle'
 
-      - name: Configurar Flutter (Canal Stable)
+      - name: Configurar Flutter (Canal Stable LTS 3.24.5)
         uses: subosito/flutter-action@v2
         with:
+          flutter-version: '3.24.5'
           channel: 'stable'
           cache: true
-          cache-key: 'flutter-:os:-:channel:-:version:'
 
       - name: Desactivar analíticas de Flutter
         run: flutter config --no-analytics
@@ -71,7 +71,7 @@ jobs:
         run: flutter pub get
 
       - name: Compilar APK en Modo Release
-        run: flutter build apk --release
+        run: flutter build apk --release --no-tree-shake-icons
 
       - name: Renombrar APK a MiraiPlay-release.apk
         run: |
