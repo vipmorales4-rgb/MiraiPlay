@@ -22,16 +22,16 @@ publish_to: "none"
 version: 1.0.0+1
 
 environment:
-  sdk: ">=3.3.0 <4.0.0"
-  flutter: ">=3.19.0"
+  sdk: ">=3.4.0 <4.0.0"
+  flutter: ">=3.22.0"
 
 dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.8
-  flutter_inappwebview: ^6.0.0
+  flutter_inappwebview: ^6.1.5
   flutter_spinkit: ^5.2.1
-  shared_preferences: ^2.2.3
+  shared_preferences: ^2.3.2
 
 dev_dependencies:
   flutter_test:
@@ -49,8 +49,7 @@ flutter:
     category: 'android',
     language: 'xml',
     description: 'Permisos de Internet, Cleartext Traffic para streams HTML5, compatibilidad Android TV Leanback y TV Caixun.',
-    content: `<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.miraiplay.app">
+    content: `<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- Permisos de red e Internet para streaming y reproducción en tiempo real -->
     <uses-permission android:name="android.permission.INTERNET"/>
@@ -75,7 +74,7 @@ flutter:
         android:usesCleartextTraffic="true">
 
         <activity
-            android:name="com.miraiplay.app.MainActivity"
+            android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:taskAffinity=""
@@ -106,7 +105,8 @@ flutter:
             android:name="flutterEmbedding"
             android:value="2" />
     </application>
-</manifest>`
+</manifest>
+`
   },
   {
     id: 'styles_xml',
@@ -215,16 +215,44 @@ include ":app"`
     }
 }
 
-rootProject.buildDir = '../build'
+rootProject.layout.buildDirectory.value(rootProject.layout.buildDirectory.dir("../build"))
 subprojects {
-    project.buildDir = "\${rootProject.buildDir}/\${project.name}"
-}
-subprojects {
-    project.evaluationDependsOn(':app')
+    project.layout.buildDirectory.value(rootProject.layout.buildDirectory.dir(project.name))
 }
 
+subprojects {
+    project.evaluationDependsOn(':app')
+
+    // Garantizar compatibilidad estricta con Java 17 en todas las tareas Kotlin de plugins
+    tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+        kotlinOptions {
+            jvmTarget = "17"
+        }
+    }
+
+    // Desactivar R8/Minificación en librerías dependientes para evitar fallos de R8 en assembleRelease
+    afterEvaluate { p ->
+        if (p.hasProperty("android")) {
+            p.android {
+                buildTypes {
+                    release {
+                        minifyEnabled false
+                        shrinkResources false
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Prevenir tareas de R8 conflictivas en flutter_inappwebview
+gradle.startParameter.excludedTaskNames.addAll([
+    ":flutter_inappwebview:minifyReleaseWithR8",
+    ":flutter_inappwebview_android:minifyReleaseWithR8"
+])
+
 tasks.register("clean", Delete) {
-    delete rootProject.buildDir
+    delete rootProject.layout.buildDirectory
 }
 `
   },
@@ -278,11 +306,43 @@ android {
         multiDexEnabled true
     }
 
+    signingConfigs {
+        release {
+            def keystoreFile = file("debug.keystore")
+            if (!keystoreFile.exists()) {
+                keystoreFile = file(System.getProperty("user.home") + "/.android/debug.keystore")
+            }
+            if (keystoreFile.exists()) {
+                storeFile keystoreFile
+                storePassword "android"
+                keyAlias "androiddebugkey"
+                keyPassword "android"
+            }
+        }
+    }
+
     buildTypes {
         release {
-            signingConfig = signingConfigs.debug
+            signingConfig signingConfigs.release
             minifyEnabled false
             shrinkResources false
+        }
+    }
+
+    packaging {
+        resources {
+            excludes += [
+                '/META-INF/{AL2.0,LGPL2.1}',
+                '/META-INF/DEPENDENCIES',
+                '/META-INF/LICENSE',
+                '/META-INF/LICENSE.txt',
+                '/META-INF/license.txt',
+                '/META-INF/NOTICE',
+                '/META-INF/NOTICE.txt',
+                '/META-INF/notice.txt',
+                '/META-INF/ASL2.0',
+                '/META-INF/*.kotlin_module'
+            ]
         }
     }
 }
@@ -580,7 +640,7 @@ class _HomeScreenState extends State<HomeScreen> {
         }
       }
     } catch (e) {
-      debugPrint('[MiraiPlay Favoritos] Error al cargar: \$e');
+      debugPrint('[MiraiPlay Favoritos] Error al cargar: $e');
     }
   }
 
@@ -590,7 +650,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final List<String> rawList = _favorites.map((fav) => fav.toJson()).toList();
       await prefs.setStringList(_favoritesStorageKey, rawList);
     } catch (e) {
-      debugPrint('[MiraiPlay Favoritos] Error al guardar: \$e');
+      debugPrint('[MiraiPlay Favoritos] Error al guardar: $e');
     }
   }
 
@@ -693,7 +753,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Guardado en Favoritos: \$pageTitle',
+                    'Guardado en Favoritos: $pageTitle',
                     style: const TextStyle(
                       color: Color(0xFF00F0FF),
                       fontWeight: FontWeight.bold,
@@ -887,7 +947,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     ScaffoldMessenger.of(this.context).showSnackBar(
                                       SnackBar(
                                         content: Text(
-                                          'Eliminado de Favoritos: \$removedTitle',
+                                          'Eliminado de Favoritos: $removedTitle',
                                         ),
                                         duration: const Duration(seconds: 1),
                                       ),
@@ -922,7 +982,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (query.isEmpty) return;
 
     final encoded = Uri.encodeComponent(query);
-    final searchUrl = 'https://jkanime.net/buscar/\$encoded/';
+    final searchUrl = 'https://jkanime.net/buscar/$encoded/';
 
     setState(() {
       _isSearchOpen = false;
@@ -978,7 +1038,7 @@ class _HomeScreenState extends State<HomeScreen> {
         });
       }
     } catch (e) {
-      debugPrint('[MiraiPlay] Error inyectando AdBlocker: \$e');
+      debugPrint('[MiraiPlay] Error inyectando AdBlocker: $e');
     }
   }
 
@@ -1279,7 +1339,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           }
 
                           // 5. BLOQUEAR PUBLICIDAD EXTERNA Y POP-UPS NO AUTORIZADOS
-                          debugPrint('[MiraiPlay AdBlock] Anuncio externo bloqueado: \$urlString');
+                          debugPrint('[MiraiPlay AdBlock] Anuncio externo bloqueado: $urlString');
                           if (mounted) {
                             setState(() {
                               _blockedAdsCount++;
@@ -1390,7 +1450,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const Icon(Icons.shield_rounded, color: Color(0xFF00F0FF), size: 12),
               const SizedBox(width: 3),
               Text(
-                '\$_blockedAdsCount',
+                '$_blockedAdsCount',
                 style: const TextStyle(
                   color: Color(0xFF00F0FF),
                   fontSize: 10,
@@ -1893,7 +1953,7 @@ class AdBlockEngine {
 
     // Verificar si el host coincide con algún servidor de video o recurso permitido
     for (final domain in allowedDomains) {
-      if (host == domain || host.endsWith('.\$domain')) {
+      if (host == domain || host.endsWith('.$domain')) {
         return true;
       }
     }
@@ -1940,10 +2000,9 @@ jobs:
           java-version: '17'
           cache: 'gradle'
 
-      - name: Configurar Flutter (Canal Stable LTS 3.24.5)
+      - name: Configurar Flutter (Canal Stable)
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.5'
           channel: 'stable'
           cache: true
 
@@ -1959,26 +2018,21 @@ jobs:
           if [ ! -f ~/.android/debug.keystore ]; then
             keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
+          mkdir -p android/app
+          cp ~/.android/debug.keystore android/app/debug.keystore
 
-      - name: Generar Gradle Wrapper oficial de Flutter
+      - name: Asegurar permisos y validez de Gradle Wrapper
         run: |
-          mkdir -p temp_wrapper
-          cd temp_wrapper
-          flutter create --platforms=android dummy_app
-          cp dummy_app/android/gradlew ../android/
-          cp dummy_app/android/gradlew.bat ../android/
-          cp -r dummy_app/android/gradle/wrapper ../android/gradle/
-          chmod +x ../android/gradlew
-          cd ..
-          rm -rf temp_wrapper
+          chmod +x android/gradlew
+          ls -la android/gradlew android/gradle/wrapper/
 
       - name: Asegurar local.properties correcto
         run: |
           mkdir -p android
-          FLUTTER_SDK_DIR="\$(dirname \$(dirname \$(which flutter)))"
-          echo "flutter.sdk=\$FLUTTER_SDK_DIR" > android/local.properties
-          if [ -n "\$ANDROID_HOME" ]; then
-            echo "sdk.dir=\$ANDROID_HOME" >> android/local.properties
+          FLUTTER_SDK_DIR="$(dirname $(dirname $(which flutter)))"
+          echo "flutter.sdk=$FLUTTER_SDK_DIR" > android/local.properties
+          if [ -n "$ANDROID_HOME" ]; then
+            echo "sdk.dir=$ANDROID_HOME" >> android/local.properties
           fi
           echo "flutter.versionCode=1" >> android/local.properties
           echo "flutter.versionName=1.0.0" >> android/local.properties
@@ -1988,12 +2042,21 @@ jobs:
         run: flutter pub get
 
       - name: Compilar APK en Modo Release
-        run: flutter build apk --release --no-tree-shake-icons
+        run: |
+          flutter build apk --release --no-tree-shake-icons || {
+            echo "=== DETALLE DE ERROR GRADLE ==="
+            cd android && ./gradlew assembleRelease --stacktrace --info
+          }
 
       - name: Renombrar APK a MiraiPlay-release.apk
         run: |
-          mkdir -p build/app/outputs/flutter-apk/release
-          cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/MiraiPlay-release.apk
+          mkdir -p build/app/outputs/flutter-apk
+          if [ -f build/app/outputs/flutter-apk/app-release.apk ]; then
+            cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/MiraiPlay-release.apk
+          elif [ -f build/app/outputs/apk/release/app-release.apk ]; then
+            cp build/app/outputs/apk/release/app-release.apk build/app/outputs/flutter-apk/MiraiPlay-release.apk
+          fi
+          ls -lh build/app/outputs/flutter-apk/
 
       - name: Subir APK como Artefacto de GitHub
         uses: actions/upload-artifact@v4

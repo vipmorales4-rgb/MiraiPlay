@@ -5,14 +5,42 @@ allprojects {
     }
 }
 
-rootProject.buildDir = '../build'
+rootProject.layout.buildDirectory.value(rootProject.layout.buildDirectory.dir("../build"))
 subprojects {
-    project.buildDir = "${rootProject.buildDir}/${project.name}"
-}
-subprojects {
-    project.evaluationDependsOn(':app')
+    project.layout.buildDirectory.value(rootProject.layout.buildDirectory.dir(project.name))
 }
 
+subprojects {
+    project.evaluationDependsOn(':app')
+
+    // Garantizar compatibilidad estricta con Java 17 en todas las tareas Kotlin de plugins
+    tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
+        kotlinOptions {
+            jvmTarget = "17"
+        }
+    }
+
+    // Desactivar R8/Minificación en librerías dependientes para evitar fallos de R8 en assembleRelease
+    afterEvaluate { p ->
+        if (p.hasProperty("android")) {
+            p.android {
+                buildTypes {
+                    release {
+                        minifyEnabled false
+                        shrinkResources false
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Prevenir tareas de R8 conflictivas en flutter_inappwebview
+gradle.startParameter.excludedTaskNames.addAll([
+    ":flutter_inappwebview:minifyReleaseWithR8",
+    ":flutter_inappwebview_android:minifyReleaseWithR8"
+])
+
 tasks.register("clean", Delete) {
-    delete rootProject.buildDir
+    delete rootProject.layout.buildDirectory
 }

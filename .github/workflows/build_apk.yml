@@ -23,10 +23,9 @@ jobs:
           java-version: '17'
           cache: 'gradle'
 
-      - name: Configurar Flutter (Canal Stable LTS 3.24.5)
+      - name: Configurar Flutter (Canal Stable)
         uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.24.5'
           channel: 'stable'
           cache: true
 
@@ -42,18 +41,13 @@ jobs:
           if [ ! -f ~/.android/debug.keystore ]; then
             keytool -genkey -v -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
+          mkdir -p android/app
+          cp ~/.android/debug.keystore android/app/debug.keystore
 
-      - name: Generar Gradle Wrapper oficial de Flutter
+      - name: Asegurar permisos y validez de Gradle Wrapper
         run: |
-          mkdir -p temp_wrapper
-          cd temp_wrapper
-          flutter create --platforms=android dummy_app
-          cp dummy_app/android/gradlew ../android/
-          cp dummy_app/android/gradlew.bat ../android/
-          cp -r dummy_app/android/gradle/wrapper ../android/gradle/
-          chmod +x ../android/gradlew
-          cd ..
-          rm -rf temp_wrapper
+          chmod +x android/gradlew
+          ls -la android/gradlew android/gradle/wrapper/
 
       - name: Asegurar local.properties correcto
         run: |
@@ -71,12 +65,21 @@ jobs:
         run: flutter pub get
 
       - name: Compilar APK en Modo Release
-        run: flutter build apk --release --no-tree-shake-icons
+        run: |
+          flutter build apk --release --no-tree-shake-icons || {
+            echo "=== DETALLE DE ERROR GRADLE ==="
+            cd android && ./gradlew assembleRelease --stacktrace --info
+          }
 
       - name: Renombrar APK a MiraiPlay-release.apk
         run: |
-          mkdir -p build/app/outputs/flutter-apk/release
-          cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/MiraiPlay-release.apk
+          mkdir -p build/app/outputs/flutter-apk
+          if [ -f build/app/outputs/flutter-apk/app-release.apk ]; then
+            cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/MiraiPlay-release.apk
+          elif [ -f build/app/outputs/apk/release/app-release.apk ]; then
+            cp build/app/outputs/apk/release/app-release.apk build/app/outputs/flutter-apk/MiraiPlay-release.apk
+          fi
+          ls -lh build/app/outputs/flutter-apk/
 
       - name: Subir APK como Artefacto de GitHub
         uses: actions/upload-artifact@v4
