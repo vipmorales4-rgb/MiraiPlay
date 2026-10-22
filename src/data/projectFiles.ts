@@ -207,7 +207,7 @@ include ":app"`
     path: 'android/build.gradle',
     category: 'android',
     language: 'groovy',
-    description: 'Gradle raíz canónico de Flutter sin métodos incompatibles de Groovy.',
+    description: 'Gradle raíz canónico de Flutter con fijación de buildDirectory desacoplada de ciclos de Provider.',
     content: `allprojects {
     repositories {
         google()
@@ -215,9 +215,9 @@ include ":app"`
     }
 }
 
-rootProject.layout.buildDirectory.value(rootProject.layout.buildDirectory.dir("../build"))
+rootProject.layout.buildDirectory.value(rootProject.layout.projectDirectory.dir("../build"))
 subprojects {
-    project.layout.buildDirectory.value(rootProject.layout.buildDirectory.dir(project.name))
+    project.layout.buildDirectory.value(rootProject.layout.projectDirectory.dir("../build/\${project.name}"))
 }
 
 subprojects {
@@ -244,12 +244,6 @@ subprojects {
         }
     }
 }
-
-// Prevenir tareas de R8 conflictivas en flutter_inappwebview
-gradle.startParameter.excludedTaskNames.addAll([
-    ":flutter_inappwebview:minifyReleaseWithR8",
-    ":flutter_inappwebview_android:minifyReleaseWithR8"
-])
 
 tasks.register("clean", Delete) {
     delete rootProject.layout.buildDirectory
@@ -317,6 +311,8 @@ android {
                 storePassword "android"
                 keyAlias "androiddebugkey"
                 keyPassword "android"
+            } else {
+                initWith signingConfigs.debug
             }
         }
     }
@@ -2055,6 +2051,14 @@ jobs:
             cp build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/MiraiPlay-release.apk
           elif [ -f build/app/outputs/apk/release/app-release.apk ]; then
             cp build/app/outputs/apk/release/app-release.apk build/app/outputs/flutter-apk/MiraiPlay-release.apk
+          elif [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk build/app/outputs/flutter-apk/MiraiPlay-release.apk
+          else
+            FOUND_APK=\$(find . -name "*.apk" -not -name "MiraiPlay-release.apk" | head -n 1)
+            if [ -n "\$FOUND_APK" ]; then
+              echo "APK encontrado en: \$FOUND_APK"
+              cp "\$FOUND_APK" build/app/outputs/flutter-apk/MiraiPlay-release.apk
+            fi
           fi
           ls -lh build/app/outputs/flutter-apk/
 

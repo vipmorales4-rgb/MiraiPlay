@@ -5,9 +5,9 @@ allprojects {
     }
 }
 
-rootProject.layout.buildDirectory.value(rootProject.layout.buildDirectory.dir("../build"))
+rootProject.layout.buildDirectory.value(rootProject.layout.projectDirectory.dir("../build"))
 subprojects {
-    project.layout.buildDirectory.value(rootProject.layout.buildDirectory.dir(project.name))
+    project.layout.buildDirectory.value(rootProject.layout.projectDirectory.dir("../build/${project.name}"))
 }
 
 subprojects {
@@ -34,12 +34,6 @@ subprojects {
         }
     }
 }
-
-// Prevenir tareas de R8 conflictivas en flutter_inappwebview
-gradle.startParameter.excludedTaskNames.addAll([
-    ":flutter_inappwebview:minifyReleaseWithR8",
-    ":flutter_inappwebview_android:minifyReleaseWithR8"
-])
 
 tasks.register("clean", Delete) {
     delete rootProject.layout.buildDirectory
