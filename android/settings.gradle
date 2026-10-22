@@ -5,19 +5,18 @@ pluginManagement {
         if (localPropertiesFile.exists()) {
             localPropertiesFile.withInputStream { properties.load(it) }
         }
-        def flutterSdkPath = properties.getProperty("flutter.sdk")
-        if (flutterSdkPath == null || flutterSdkPath.trim().isEmpty()) {
-            flutterSdkPath = System.getenv("FLUTTER_ROOT")
+        def sdk = properties.getProperty("flutter.sdk")
+        if (sdk == null || sdk.trim().isEmpty()) {
+            sdk = System.getenv("FLUTTER_ROOT")
         }
-        if (flutterSdkPath == null || flutterSdkPath.trim().isEmpty()) {
-            flutterSdkPath = System.getenv("FLUTTER_HOME")
+        if (sdk == null || sdk.trim().isEmpty()) {
+            sdk = System.getenv("FLUTTER_HOME")
         }
-        assert flutterSdkPath != null && !flutterSdkPath.trim().isEmpty() : "Flutter SDK no encontrado."
-        return flutterSdkPath.trim()
-    }
-    settings.ext.flutterSdkPath = flutterSdkPath()
+        assert sdk != null && !sdk.trim().isEmpty() : "Flutter SDK no encontrado en local.properties ni en variables de entorno."
+        return sdk.trim()
+    }()
 
-    includeBuild("${settings.ext.flutterSdkPath}/packages/flutter_tools/gradle")
+    includeBuild("$flutterSdkPath/packages/flutter_tools/gradle")
 
     repositories {
         google()

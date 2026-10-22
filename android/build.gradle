@@ -5,25 +5,20 @@ allprojects {
     }
 }
 
-rootProject.layout.buildDirectory.value(rootProject.layout.projectDirectory.dir("../build"))
+rootProject.buildDir = "../build"
 subprojects {
-    project.layout.buildDirectory.value(rootProject.layout.projectDirectory.dir("../build/${project.name}"))
+    project.buildDir = "${rootProject.buildDir}/${project.name}"
 }
-
 subprojects {
-    project.evaluationDependsOn(':app')
-
-    // Garantizar compatibilidad estricta con Java 17 en todas las tareas Kotlin de plugins
-    tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
-        kotlinOptions {
-            jvmTarget = "17"
-        }
+    if (project.name != 'app') {
+        evaluationDependsOn(':app')
     }
 
-    // Desactivar R8/Minificación en librerías dependientes para evitar fallos de R8 en assembleRelease
-    afterEvaluate { p ->
-        if (p.hasProperty("android")) {
-            p.android {
+    // Configurar compatibilidad con Java 17 para librerías y desactivar R8 en subproyectos
+    afterEvaluate { project ->
+        if (project.hasProperty("android")) {
+            project.android {
+                compileSdkVersion 34
                 buildTypes {
                     release {
                         minifyEnabled false
@@ -36,5 +31,5 @@ subprojects {
 }
 
 tasks.register("clean", Delete) {
-    delete rootProject.layout.buildDirectory
+    delete rootProject.buildDir
 }

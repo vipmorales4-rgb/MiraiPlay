@@ -172,19 +172,18 @@ class MainActivity: FlutterActivity() {
         if (localPropertiesFile.exists()) {
             localPropertiesFile.withInputStream { properties.load(it) }
         }
-        def flutterSdkPath = properties.getProperty("flutter.sdk")
-        if (flutterSdkPath == null || flutterSdkPath.trim().isEmpty()) {
-            flutterSdkPath = System.getenv("FLUTTER_ROOT")
+        def sdk = properties.getProperty("flutter.sdk")
+        if (sdk == null || sdk.trim().isEmpty()) {
+            sdk = System.getenv("FLUTTER_ROOT")
         }
-        if (flutterSdkPath == null || flutterSdkPath.trim().isEmpty()) {
-            flutterSdkPath = System.getenv("FLUTTER_HOME")
+        if (sdk == null || sdk.trim().isEmpty()) {
+            sdk = System.getenv("FLUTTER_HOME")
         }
-        assert flutterSdkPath != null && !flutterSdkPath.trim().isEmpty() : "Flutter SDK no encontrado."
-        return flutterSdkPath.trim()
-    }
-    settings.ext.flutterSdkPath = flutterSdkPath()
+        assert sdk != null && !sdk.trim().isEmpty() : "Flutter SDK no encontrado en local.properties ni en variables de entorno."
+        return sdk.trim()
+    }()
 
-    includeBuild("\${settings.ext.flutterSdkPath}/packages/flutter_tools/gradle")
+    includeBuild("\${flutterSdkPath}/packages/flutter_tools/gradle")
 
     repositories {
         google()
@@ -207,7 +206,7 @@ include ":app"`
     path: 'android/build.gradle',
     category: 'android',
     language: 'groovy',
-    description: 'Gradle raíz canónico de Flutter con fijación de buildDirectory desacoplada de ciclos de Provider.',
+    description: 'Gradle raíz canónico de Flutter con buildDir limpio y compatibilidad de Java 17.',
     content: `allprojects {
     repositories {
         google()
@@ -215,25 +214,20 @@ include ":app"`
     }
 }
 
-rootProject.layout.buildDirectory.value(rootProject.layout.projectDirectory.dir("../build"))
+rootProject.buildDir = "../build"
 subprojects {
-    project.layout.buildDirectory.value(rootProject.layout.projectDirectory.dir("../build/\${project.name}"))
+    project.buildDir = "\${rootProject.buildDir}/\${project.name}"
 }
-
 subprojects {
-    project.evaluationDependsOn(':app')
-
-    // Garantizar compatibilidad estricta con Java 17 en todas las tareas Kotlin de plugins
-    tasks.withType(org.jetbrains.kotlin.gradle.tasks.KotlinCompile).configureEach {
-        kotlinOptions {
-            jvmTarget = "17"
-        }
+    if (project.name != 'app') {
+        evaluationDependsOn(':app')
     }
 
-    // Desactivar R8/Minificación en librerías dependientes para evitar fallos de R8 en assembleRelease
-    afterEvaluate { p ->
-        if (p.hasProperty("android")) {
-            p.android {
+    // Configurar compatibilidad con Java 17 para librerías y desactivar R8 en subproyectos
+    afterEvaluate { project ->
+        if (project.hasProperty("android")) {
+            project.android {
+                compileSdkVersion 34
                 buildTypes {
                     release {
                         minifyEnabled false
@@ -246,7 +240,7 @@ subprojects {
 }
 
 tasks.register("clean", Delete) {
-    delete rootProject.layout.buildDirectory
+    delete rootProject.buildDir
 }
 `
   },
@@ -2017,32 +2011,14 @@ jobs:
           mkdir -p android/app
           cp ~/.android/debug.keystore android/app/debug.keystore
 
-      - name: Asegurar permisos y validez de Gradle Wrapper
-        run: |
-          chmod +x android/gradlew
-          ls -la android/gradlew android/gradle/wrapper/
-
-      - name: Asegurar local.properties correcto
-        run: |
-          mkdir -p android
-          FLUTTER_SDK_DIR="$(dirname $(dirname $(which flutter)))"
-          echo "flutter.sdk=$FLUTTER_SDK_DIR" > android/local.properties
-          if [ -n "$ANDROID_HOME" ]; then
-            echo "sdk.dir=$ANDROID_HOME" >> android/local.properties
-          fi
-          echo "flutter.versionCode=1" >> android/local.properties
-          echo "flutter.versionName=1.0.0" >> android/local.properties
-          cat android/local.properties
+      - name: Asegurar permisos de Gradle Wrapper
+        run: chmod +x android/gradlew
 
       - name: Descargar Dependencias del Proyecto
         run: flutter pub get
 
       - name: Compilar APK en Modo Release
-        run: |
-          flutter build apk --release --no-tree-shake-icons || {
-            echo "=== DETALLE DE ERROR GRADLE ==="
-            cd android && ./gradlew assembleRelease --stacktrace --info
-          }
+        run: flutter build apk --release --no-tree-shake-icons
 
       - name: Renombrar APK a MiraiPlay-release.apk
         run: |

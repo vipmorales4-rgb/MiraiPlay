@@ -44,32 +44,14 @@ jobs:
           mkdir -p android/app
           cp ~/.android/debug.keystore android/app/debug.keystore
 
-      - name: Asegurar permisos y validez de Gradle Wrapper
-        run: |
-          chmod +x android/gradlew
-          ls -la android/gradlew android/gradle/wrapper/
-
-      - name: Asegurar local.properties correcto
-        run: |
-          mkdir -p android
-          FLUTTER_SDK_DIR="$(dirname $(dirname $(which flutter)))"
-          echo "flutter.sdk=$FLUTTER_SDK_DIR" > android/local.properties
-          if [ -n "$ANDROID_HOME" ]; then
-            echo "sdk.dir=$ANDROID_HOME" >> android/local.properties
-          fi
-          echo "flutter.versionCode=1" >> android/local.properties
-          echo "flutter.versionName=1.0.0" >> android/local.properties
-          cat android/local.properties
+      - name: Asegurar permisos de Gradle Wrapper
+        run: chmod +x android/gradlew
 
       - name: Descargar Dependencias del Proyecto
         run: flutter pub get
 
       - name: Compilar APK en Modo Release
-        run: |
-          flutter build apk --release --no-tree-shake-icons || {
-            echo "=== DETALLE DE ERROR GRADLE ==="
-            cd android && ./gradlew assembleRelease --stacktrace --info
-          }
+        run: flutter build apk --release --no-tree-shake-icons
 
       - name: Renombrar APK a MiraiPlay-release.apk
         run: |
@@ -81,9 +63,8 @@ jobs:
           elif [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
             cp android/app/build/outputs/apk/release/app-release.apk build/app/outputs/flutter-apk/MiraiPlay-release.apk
           else
-            FOUND_APK=$(find . -name "*.apk" -not -name "MiraiPlay-release.apk" | head -n 1)
+            FOUND_APK=$(find . -name "*release*.apk" -not -name "MiraiPlay-release.apk" | head -n 1)
             if [ -n "$FOUND_APK" ]; then
-              echo "APK encontrado en: $FOUND_APK"
               cp "$FOUND_APK" build/app/outputs/flutter-apk/MiraiPlay-release.apk
             fi
           fi
