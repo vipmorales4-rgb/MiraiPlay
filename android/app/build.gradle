@@ -41,26 +41,10 @@ android {
         multiDexEnabled true
     }
 
-    signingConfigs {
-        release {
-            def keystoreFile = file("debug.keystore")
-            if (!keystoreFile.exists()) {
-                keystoreFile = file(System.getProperty("user.home") + "/.android/debug.keystore")
-            }
-            if (keystoreFile.exists()) {
-                storeFile keystoreFile
-                storePassword "android"
-                keyAlias "androiddebugkey"
-                keyPassword "android"
-            } else {
-                initWith signingConfigs.debug
-            }
-        }
-    }
-
     buildTypes {
         release {
-            signingConfig signingConfigs.release
+            // Firma de release automática usando la clave de debug para compilación garantizada en GitHub Actions
+            signingConfig signingConfigs.debug
             minifyEnabled false
             shrinkResources false
         }

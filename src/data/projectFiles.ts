@@ -217,23 +217,6 @@ subprojects {
 }
 subprojects {
     project.evaluationDependsOn(':app')
-
-    // Compatibilidad total de librerías con AGP 8 y Java 17
-    afterEvaluate { project ->
-        if (project.hasProperty("android")) {
-            project.android {
-                if (namespace == null) {
-                    namespace project.group
-                }
-                buildTypes {
-                    release {
-                        minifyEnabled false
-                        shrinkResources false
-                    }
-                }
-            }
-        }
-    }
 }
 
 tasks.register("clean", Delete) {
@@ -291,26 +274,9 @@ android {
         multiDexEnabled true
     }
 
-    signingConfigs {
-        release {
-            def keystoreFile = file("debug.keystore")
-            if (!keystoreFile.exists()) {
-                keystoreFile = file(System.getProperty("user.home") + "/.android/debug.keystore")
-            }
-            if (keystoreFile.exists()) {
-                storeFile keystoreFile
-                storePassword "android"
-                keyAlias "androiddebugkey"
-                keyPassword "android"
-            } else {
-                initWith signingConfigs.debug
-            }
-        }
-    }
-
     buildTypes {
         release {
-            signingConfig signingConfigs.release
+            signingConfig signingConfigs.debug
             minifyEnabled false
             shrinkResources false
         }
@@ -2331,10 +2297,7 @@ jobs:
 
       - name: Compilar APK en Modo Release
         run: |
-          flutter build apk --release --no-tree-shake-icons --verbose || {
-            echo "================ ERROR DETALLADO GRADLE ================"
-            cd android && ./gradlew assembleRelease --stacktrace --info
-          }
+          flutter build apk --release --no-tree-shake-icons
 
       - name: Renombrar APK a MiraiPlay-release.apk
         run: |

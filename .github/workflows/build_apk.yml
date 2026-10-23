@@ -72,10 +72,7 @@ jobs:
 
       - name: Compilar APK en Modo Release
         run: |
-          flutter build apk --release --no-tree-shake-icons --verbose || {
-            echo "================ ERROR DETALLADO GRADLE ================"
-            cd android && ./gradlew assembleRelease --stacktrace --info
-          }
+          flutter build apk --release --no-tree-shake-icons
 
       - name: Renombrar APK a MiraiPlay-release.apk
         run: |
