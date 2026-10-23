@@ -164,38 +164,23 @@ class MainActivity: FlutterActivity() {
     path: 'android/settings.gradle',
     category: 'android',
     language: 'groovy',
-    description: 'Configuración estándar declarativa de plugins de Flutter SDK compatible con pluginManagement.',
-    content: `pluginManagement {
-    def flutterSdkPath = {
-        def properties = new Properties()
-        def localPropertiesFile = file("local.properties")
-        if (localPropertiesFile.exists()) {
-            localPropertiesFile.withInputStream { properties.load(it) }
-        }
-        def sdk = properties.getProperty("flutter.sdk")
-        if (sdk == null || sdk.trim().isEmpty()) {
-            sdk = System.getenv("FLUTTER_ROOT") ?: System.getenv("FLUTTER_HOME")
-        }
-        assert sdk != null && !sdk.trim().isEmpty() : "flutter.sdk no encontrado en local.properties ni en variables de entorno."
-        return sdk.trim()
-    }()
+    description: 'Configuración clásica y estable de plugins de Flutter SDK compatible con app_plugin_loader.',
+    content: `include ':app'
 
-    includeBuild("\${flutterSdkPath}/packages/flutter_tools/gradle")
+def localPropertiesFile = new File(rootProject.projectDir, "local.properties")
+def properties = new Properties()
 
-    repositories {
-        google()
-        mavenCentral()
-        gradlePluginPortal()
-    }
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.withReader("UTF-8") { reader -> properties.load(reader) }
 }
 
-plugins {
-    id "dev.flutter.flutter-plugin-loader" version "1.0.0"
-    id "com.android.application" version "8.3.2" apply false
-    id "org.jetbrains.kotlin.android" version "1.9.24" apply false
+def flutterSdkPath = properties.getProperty("flutter.sdk")
+if (flutterSdkPath == null || flutterSdkPath.trim().isEmpty()) {
+    flutterSdkPath = System.getenv("FLUTTER_ROOT") ?: System.getenv("FLUTTER_HOME")
 }
+assert flutterSdkPath != null && !flutterSdkPath.trim().isEmpty() : "flutter.sdk no encontrado en local.properties ni en variables de entorno."
 
-include ":app"`
+apply from: "\${flutterSdkPath}/packages/flutter_tools/gradle/app_plugin_loader.gradle"`
   },
   {
     id: 'root_gradle',
@@ -203,8 +188,21 @@ include ":app"`
     path: 'android/build.gradle',
     category: 'android',
     language: 'groovy',
-    description: 'Gradle raíz minimalista sin buildscript obsoleto bajo la nueva arquitectura de Flutter.',
-    content: `allprojects {
+    description: 'Gradle raíz con buildscript clásico, AGP 8.0.2, Kotlin 1.9.0 y compatibilidad Java 17.',
+    content: `buildscript {
+    ext.kotlin_version = '1.9.0'
+    repositories {
+        google()
+        mavenCentral()
+    }
+
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.0.2'
+        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:\$kotlin_version"
+    }
+}
+
+allprojects {
     repositories {
         google()
         mavenCentral()
@@ -247,14 +245,8 @@ tasks.register("clean", Delete) {
     path: 'android/app/build.gradle',
     category: 'android',
     language: 'groovy',
-    description: 'Gradle de aplicación con bloque declarativo plugins, namespace, Java 17 y firmado automatizado.',
-    content: `plugins {
-    id "com.android.application"
-    id "kotlin-android"
-    id "dev.flutter.flutter-gradle-plugin"
-}
-
-def localProperties = new Properties()
+    description: 'Gradle de aplicación con apply from flutter.gradle clásico, compileSdkVersion 34 y firmado automatizado.',
+    content: `def localProperties = new Properties()
 def localPropertiesFile = rootProject.file('local.properties')
 if (localPropertiesFile.exists()) {
     localPropertiesFile.withReader('UTF-8') { reader ->
@@ -262,20 +254,32 @@ if (localPropertiesFile.exists()) {
     }
 }
 
+def flutterRoot = localProperties.getProperty('flutter.sdk')
+if (flutterRoot == null || flutterRoot.trim().isEmpty()) {
+    flutterRoot = System.getenv('FLUTTER_ROOT') ?: System.getenv('FLUTTER_HOME')
+}
+if (flutterRoot == null || flutterRoot.trim().isEmpty()) {
+    throw new GradleException("Flutter SDK no encontrado. Define 'flutter.sdk' en local.properties o la variable FLUTTER_ROOT.")
+}
+
 def flutterVersionCode = localProperties.getProperty('flutter.versionCode') ?: '1'
 def flutterVersionName = localProperties.getProperty('flutter.versionName') ?: '1.0.0'
 
+apply plugin: 'com.android.application'
+apply plugin: 'kotlin-android'
+apply from: "\${flutterRoot}/packages/flutter_tools/gradle/flutter.gradle"
+
 android {
-    namespace = "com.miraiplay.app"
-    compileSdk = 34
+    namespace "com.miraiplay.app"
+    compileSdkVersion 34
 
     compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
     }
 
     kotlinOptions {
-        jvmTarget = "17"
+        jvmTarget = '17'
     }
 
     sourceSets {
@@ -283,12 +287,12 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.miraiplay.app"
+        applicationId "com.miraiplay.app"
         minSdkVersion 21
         targetSdkVersion 34
-        versionCode = flutterVersionCode.toInteger()
-        versionName = flutterVersionName
-        multiDexEnabled = true
+        versionCode flutterVersionCode.toInteger()
+        versionName flutterVersionName
+        multiDexEnabled true
     }
 
     signingConfigs {
@@ -298,10 +302,10 @@ android {
                 keystoreFile = file(System.getProperty("user.home") + "/.android/debug.keystore")
             }
             if (keystoreFile.exists()) {
-                storeFile = keystoreFile
-                storePassword = "android"
-                keyAlias = "androiddebugkey"
-                keyPassword = "android"
+                storeFile keystoreFile
+                storePassword "android"
+                keyAlias "androiddebugkey"
+                keyPassword "android"
             } else {
                 initWith signingConfigs.debug
             }
@@ -310,13 +314,13 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.release
-            minifyEnabled = false
-            shrinkResources = false
+            signingConfig signingConfigs.release
+            minifyEnabled false
+            shrinkResources false
         }
     }
 
-    packaging {
+    packagingOptions {
         resources {
             excludes += [
                 '/META-INF/{AL2.0,LGPL2.1}',
@@ -335,7 +339,7 @@ android {
 }
 
 flutter {
-    source = '../..'
+    source '../..'
 }
 
 dependencies {
@@ -364,12 +368,12 @@ android.enableLegacyVariantApi=true
     path: 'android/gradle/wrapper/gradle-wrapper.properties',
     category: 'android',
     language: 'properties',
-    description: 'Versión oficial de Gradle 8.4 compatible con AGP 8.3 y Java 17.',
+    description: 'Versión oficial y probada de Gradle 8.0.2 compatible con AGP 8.0.2 y Java 17.',
     content: `distributionBase=GRADLE_USER_HOME
 distributionPath=wrapper/dists
 zipStoreBase=GRADLE_USER_HOME
 zipStorePath=wrapper/dists
-distributionUrl=https\\://services.gradle.org/distributions/gradle-8.4-all.zip`
+distributionUrl=https\\://services.gradle.org/distributions/gradle-8.0.2-all.zip`
   },
   {
     id: 'main_dart',
