@@ -21,13 +21,12 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-          cache: 'gradle'
 
-      - name: Configurar Flutter (Canal Stable)
+      - name: Configurar Flutter (Canal Stable sin caché corrupta)
         uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
-          cache: true
+          cache: false
 
       - name: Desactivar analíticas de Flutter
         run: flutter config --no-analytics
@@ -44,8 +43,17 @@ jobs:
           mkdir -p android/app
           cp ~/.android/debug.keystore android/app/debug.keystore
 
-      - name: Asegurar permisos de Gradle Wrapper
-        run: chmod +x android/gradlew
+      - name: Asegurar Gradle Wrapper y Binarios
+        run: |
+          mkdir -p android/gradle/wrapper
+          # Si gradle-wrapper.jar falta o no es binario válido, descargarlo directamente
+          if [ ! -s android/gradle/wrapper/gradle-wrapper.jar ] || [ $(wc -c < android/gradle/wrapper/gradle-wrapper.jar) -lt 10000 ]; then
+            echo "Descargando gradle-wrapper.jar oficial para evitar fallo de GradleWrapperMain..."
+            curl -sSL -o android/gradle/wrapper/gradle-wrapper.jar https://repo.maven.apache.org/maven2/org/gradle/gradle-wrapper/8.4/gradle-wrapper-8.4.jar || \
+            curl -sSL -o android/gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/flutter/flutter/stable/packages/flutter_tools/templates/app_shared/android.tmpl/gradle/wrapper/gradle-wrapper.jar.tmpl
+          fi
+          chmod +x android/gradlew
+          ls -lh android/gradle/wrapper/
 
       - name: Asegurar local.properties correcto
         run: |
@@ -63,7 +71,11 @@ jobs:
         run: flutter pub get
 
       - name: Compilar APK en Modo Release
-        run: flutter build apk --release --no-tree-shake-icons
+        run: |
+          flutter build apk --release --no-tree-shake-icons --verbose || {
+            echo "================ ERROR DETALLADO GRADLE ================"
+            cd android && ./gradlew assembleRelease --stacktrace --info
+          }
 
       - name: Renombrar APK a MiraiPlay-release.apk
         run: |

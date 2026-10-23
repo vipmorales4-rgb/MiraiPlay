@@ -21,7 +21,8 @@ import {
   Sparkles,
   CheckCircle2,
   X,
-  Film
+  Film,
+  Globe
 } from 'lucide-react';
 
 interface AnimeItem {
@@ -33,6 +34,9 @@ interface AnimeItem {
   genre: string;
   rating: string;
   synopsis: string;
+  airingStatus: string;
+  broadcastSchedule: string;
+  timeAgo: string;
 }
 
 interface FavoriteItem {
@@ -44,64 +48,186 @@ interface FavoriteItem {
 
 const SAMPLE_ANIMES: AnimeItem[] = [
   {
-    id: 'solo-leveling',
-    title: 'Solo Leveling: Arise',
-    episode: 'Episodio 12 (Final)',
-    server: 'Streamtape [HD]',
+    id: 'dandadan',
+    title: 'Dandadan',
+    episode: 'Episodio 4 (En Emisión)',
+    server: 'Mega [1080p HD]',
     thumbnail: 'https://images.unsplash.com/photo-1578632767115-351597cf2477?w=600&auto=format&fit=crop&q=80',
-    genre: 'Acción, Fantasía',
-    rating: '9.4',
-    synopsis: 'Sung Jinwoo enfrenta su destino mientras las mazmorras de rango S amenazan con quebrar la realidad.'
+    genre: 'Acción, Sobrenatural, Comedia',
+    rating: '9.8',
+    synopsis: 'Momo Ayase y Okarun enfrentan alienígenas, fantasmas y la Turbo Abuela en el fenómeno de la temporada.',
+    airingStatus: 'EN EMISIÓN',
+    broadcastSchedule: 'Jueves',
+    timeAgo: 'Estrenado hoy'
   },
   {
-    id: 'demon-slayer',
-    title: 'Kimetsu no Yaiba: Hashira Arc',
-    episode: 'Episodio 8 (Sub Español)',
-    server: 'Mega [1080p]',
-    thumbnail: 'https://images.unsplash.com/photo-1563089145-599997674d42?w=600&auto=format&fit=crop&q=80',
-    genre: 'Shonen, Sobrenatural',
-    rating: '9.6',
-    synopsis: 'Tanjiro entrena sin descanso junto a los pilares antes del enfrentamiento final contra Muzan.'
-  },
-  {
-    id: 'jujutsu-kaisen',
-    title: 'Jujutsu Kaisen: Shibuya',
-    episode: 'Episodio 23 (Sub Español)',
-    server: 'Fembed [720p]',
-    thumbnail: 'https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?w=600&auto=format&fit=crop&q=80',
-    genre: 'Sobrenatural, Acción',
-    rating: '9.2',
-    synopsis: 'La batalla en el metro de Shibuya alcanza su punto más álgido con maldiciones de grado especial.'
-  },
-  {
-    id: 'one-piece',
-    title: 'One Piece: Egghead Arc',
-    episode: 'Episodio 1115 (Estreno)',
+    id: 'dragon-ball-daima',
+    title: 'Dragon Ball Daima',
+    episode: 'Episodio 3 (En Emisión)',
     server: 'Streamwish [1080p]',
-    thumbnail: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=600&auto=format&fit=crop&q=80',
-    genre: 'Aventura, Shonen',
-    rating: '9.1',
-    synopsis: 'Luffy y los Sombreros de Paja descubren los misterios tecnológicos del Dr. Vegapunk.'
-  },
-  {
-    id: 'bleach-tybw',
-    title: 'Bleach: Thousand-Year Blood War',
-    episode: 'Episodio 26 (HD)',
-    server: 'YourUpload [HD]',
     thumbnail: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=600&auto=format&fit=crop&q=80',
-    genre: 'Shonen, Acción',
-    rating: '9.3',
-    synopsis: 'La Sociedad de Almas despliega su Bankai contra el ejército del Wandenreich.'
+    genre: 'Aventura, Shonen, Artes Marciales',
+    rating: '9.6',
+    synopsis: 'Goku y el Supremo Kaiosama inician su viaje hacia el Reino de los Demonios en su nueva aventura canon.',
+    airingStatus: 'EN EMISIÓN',
+    broadcastSchedule: 'Viernes',
+    timeAgo: 'Estreno reciente'
   },
   {
-    id: 'frieren',
-    title: 'Sousou no Frieren',
-    episode: 'Episodio 28 (Sub Español)',
-    server: 'Voe [1080p]',
+    id: 'rezero-season-3',
+    title: 'Re:Zero kara Hajimeru Isekai Seikatsu 3rd Season',
+    episode: 'Episodio 4 (En Emisión)',
+    server: 'Streamtape [HD]',
     thumbnail: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=600&auto=format&fit=crop&q=80',
-    genre: 'Fantasía, Drama',
+    genre: 'Isekai, Psicológico, Fantasía',
+    rating: '9.7',
+    synopsis: 'Subaru y Emilia llegan a la ciudad de compuertas de Priestella mientras el Culto de la Bruja prepara una emboscada.',
+    airingStatus: 'EN EMISIÓN',
+    broadcastSchedule: 'Miércoles',
+    timeAgo: 'Estrenado ayer'
+  },
+  {
+    id: 'bleach-tybw-p3',
+    title: 'Bleach: Sennen Kessen-hen - Soukoku-tan (Part 3)',
+    episode: 'Episodio 4 (En Emisión)',
+    server: 'Voe [1080p]',
+    thumbnail: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?w=600&auto=format&fit=crop&q=80',
+    genre: 'Shonen, Acción, Shinigamis',
     rating: '9.5',
-    synopsis: 'Frieren reflexiona sobre el significado del tiempo y las conexiones humanas en su viaje al norte.'
+    synopsis: 'El Escuadrón Cero de la Guardia Real despliega sus poderes prohibidos para defender el Palacio del Rey Espíritu.',
+    airingStatus: 'EN EMISIÓN',
+    broadcastSchedule: 'Sábados',
+    timeAgo: 'Esta semana'
+  },
+  {
+    id: 'blue-lock-s2',
+    title: 'Blue Lock vs. U-20 Japan (Season 2)',
+    episode: 'Episodio 4 (En Emisión)',
+    server: 'YourUpload [HD]',
+    thumbnail: 'https://images.unsplash.com/photo-1618005182384-a83a8bd57fbe?w=600&auto=format&fit=crop&q=80',
+    genre: 'Deportes, Fútbol, Suspense',
+    rating: '9.3',
+    synopsis: 'Isagi y los delanteros del proyecto Blue Lock disputan los puestos titulares para enfrentar a la Selección Sub-20 de Japón.',
+    airingStatus: 'EN EMISIÓN',
+    broadcastSchedule: 'Sábados',
+    timeAgo: 'Esta semana'
+  },
+  {
+    id: 'ranma-remake',
+    title: 'Ranma 1/2 (2024 Remake MAPPA)',
+    episode: 'Episodio 3 (En Emisión)',
+    server: 'Fembed [720p]',
+    thumbnail: 'https://images.unsplash.com/photo-1563089145-599997674d42?w=600&auto=format&fit=crop&q=80',
+    genre: 'Comedia, Romance, Artes Marciales',
+    rating: '9.2',
+    synopsis: 'Ranma Saotome y Akane Tendo intentan convivir entre intensos duelos marciales y las maldiciones de las fuentes de Jusenkyo.',
+    airingStatus: 'EN EMISIÓN',
+    broadcastSchedule: 'Sábados',
+    timeAgo: 'Esta semana'
+  },
+  {
+    id: 'shangri-la-frontier-s2',
+    title: 'Shangri-La Frontier Season 2',
+    episode: 'Episodio 3 (En Emisión)',
+    server: 'Mega [1080p]',
+    thumbnail: 'https://images.unsplash.com/photo-1579783900882-c0d3dad7b119?w=600&auto=format&fit=crop&q=80',
+    genre: 'Acción, Videojuegos, VRMMO',
+    rating: '9.4',
+    synopsis: 'Sunraku y sus compañeros continúan su asalto táctico contra los monstruos colosales y únicos de Shangri-La.',
+    airingStatus: 'EN EMISIÓN',
+    broadcastSchedule: 'Domingos',
+    timeAgo: 'Esta semana'
+  },
+  {
+    id: 'sao-ggo-2',
+    title: 'Sword Art Online Alternative: Gun Gale Online II',
+    episode: 'Episodio 3 (En Emisión)',
+    server: 'Streamwish [1080p]',
+    thumbnail: 'https://images.unsplash.com/photo-1569003339405-ea396a5a8a90?w=600&auto=format&fit=crop&q=80',
+    genre: 'Acción, Disparos, Battle Royale',
+    rating: '9.1',
+    synopsis: 'LLENN y el escuadrón LPFM regresan al tercer torneo Squad Jam con nuevas reglas y campos de batalla dinámicos.',
+    airingStatus: 'EN EMISIÓN',
+    broadcastSchedule: 'Viernes',
+    timeAgo: 'Estreno reciente'
+  },
+  {
+    id: 'blue-box',
+    title: 'Ao no Hako (Blue Box)',
+    episode: 'Episodio 4 (En Emisión)',
+    server: 'Streamtape [HD]',
+    thumbnail: 'https://images.unsplash.com/photo-1618336753974-aae8e04506aa?w=600&auto=format&fit=crop&q=80',
+    genre: 'Romance, Deportes, Bádminton',
+    rating: '9.4',
+    synopsis: 'Taiki Inomata entrena bádminton con dedicación mientras comparte casa con Chinatsu Kano de baloncesto.',
+    airingStatus: 'EN EMISIÓN',
+    broadcastSchedule: 'Jueves',
+    timeAgo: 'Estrenado hoy'
+  },
+  {
+    id: 'one-piece-egghead',
+    title: 'One Piece: Egghead Arc',
+    episode: 'Episodio 1120 (En Emisión)',
+    server: 'Mega [1080p]',
+    thumbnail: 'https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?w=600&auto=format&fit=crop&q=80',
+    genre: 'Shonen, Aventura, Piratas',
+    rating: '9.7',
+    synopsis: 'La transmisión global del Dr. Vegapunk revela los secretos del Siglo Vacío ante todo el planeta.',
+    airingStatus: 'EN EMISIÓN',
+    broadcastSchedule: 'Domingos',
+    timeAgo: 'Esta semana'
+  },
+  {
+    id: 'rurouni-kenshin-s2',
+    title: 'Rurouni Kenshin: Kyoto Douran (Season 2)',
+    episode: 'Episodio 3 (En Emisión)',
+    server: 'Voe [1080p]',
+    thumbnail: 'https://images.unsplash.com/photo-1534447677768-be436bb09401?w=600&auto=format&fit=crop&q=80',
+    genre: 'Samuráis, Histórico, Acción',
+    rating: '9.3',
+    synopsis: 'Kenshin Himura viaja hacia Kioto para detener la conspiración de Shishio Makoto antes de que incinere la paz de Japón.',
+    airingStatus: 'EN EMISIÓN',
+    broadcastSchedule: 'Jueves',
+    timeAgo: 'Estrenado hoy'
+  },
+  {
+    id: 'arifureta-s3',
+    title: 'Arifureta Shokugyou de Sekai Saikyou Season 3',
+    episode: 'Episodio 2 (En Emisión)',
+    server: 'YourUpload [HD]',
+    thumbnail: 'https://images.unsplash.com/photo-1579783902614-a3fb3927b675?w=600&auto=format&fit=crop&q=80',
+    genre: 'Isekai, Acción, Fantasía Oscura',
+    rating: '9.0',
+    synopsis: 'Hajime Nagumo y sus compañeras avanzan hacia la República de Haltina para conquistar el siguiente laberinto ancestral.',
+    airingStatus: 'EN EMISIÓN',
+    broadcastSchedule: 'Lunes',
+    timeAgo: 'Esta semana'
+  },
+  {
+    id: 'orb-movements',
+    title: 'Chi: Chikyuu no Undou ni Tsuite',
+    episode: 'Episodio 5 (En Emisión)',
+    server: 'Fembed [720p]',
+    thumbnail: 'https://images.unsplash.com/photo-1509198397868-475647b2a1e5?w=600&auto=format&fit=crop&q=80',
+    genre: 'Histórico, Drama, Filosofía',
+    rating: '9.6',
+    synopsis: 'Eruditos y astrónomos desafían a la Inquisición arriesgando sus vidas para demostrar la teoría heliocéntrica.',
+    airingStatus: 'EN EMISIÓN',
+    broadcastSchedule: 'Sábados',
+    timeAgo: 'Esta semana'
+  },
+  {
+    id: 'mecha-ude',
+    title: 'Mecha-Ude: Mechanical Arms',
+    episode: 'Episodio 4 (En Emisión)',
+    server: 'Streamwish [1080p]',
+    thumbnail: 'https://images.unsplash.com/photo-1578632767115-351597cf2477?w=600&auto=format&fit=crop&q=80',
+    genre: 'Ciencia Ficción, Mecha, Acción',
+    rating: '8.9',
+    synopsis: 'Hikaru y su brazo robótico sensible Arma huyen de corporaciones que buscan convertir a los Mecha-Ude en armas.',
+    airingStatus: 'EN EMISIÓN',
+    broadcastSchedule: 'Jueves',
+    timeAgo: 'Estrenado hoy'
   }
 ];
 
@@ -116,29 +242,60 @@ export const TvSimulator: React.FC = () => {
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [historyStack, setHistoryStack] = useState<string[]>(['home']);
 
-  // Nuevas funcionalidades: Buscador y Favoritos
+  // Buscador y Favoritos interactivos
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const [activeSearchFilter, setActiveSearchFilter] = useState<string>('');
+  const [activeCategoryTab, setActiveCategoryTab] = useState<'airing' | 'today' | 'favorites'>('airing');
   const [showFavoritesModal, setShowFavoritesModal] = useState<boolean>(false);
   const [favorites, setFavorites] = useState<FavoriteItem[]>([
     {
-      id: 'solo-leveling',
-      title: 'Solo Leveling: Arise',
-      url: 'https://jkanime.net/solo-leveling/',
-      savedAt: '20/10 19:45'
+      id: 'dandadan',
+      title: 'Dandadan',
+      url: 'https://jkanime.net/dandadan/',
+      savedAt: 'Estrenado hoy'
     },
     {
-      id: 'demon-slayer',
-      title: 'Kimetsu no Yaiba: Hashira Arc',
-      url: 'https://jkanime.net/kimetsu-no-yaiba-hashira-geiko-hen/',
-      savedAt: '20/10 20:12'
+      id: 'dragon-ball-daima',
+      title: 'Dragon Ball Daima',
+      url: 'https://jkanime.net/dragon-ball-daima/',
+      savedAt: 'Esta semana'
+    },
+    {
+      id: 'rezero-season-3',
+      title: 'Re:Zero 3rd Season',
+      url: 'https://jkanime.net/re-zero-kara-hajimeru-isekai-seikatsu-3rd-season/',
+      savedAt: 'Ayer'
     }
   ]);
 
   const searchInputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const currentAnimeId = selectedAnime ? selectedAnime.id : SAMPLE_ANIMES[focusedIndex]?.id;
+  // Lista dinámica de Animés en Emisión filtrada por búsqueda o pestañas
+  const displayedAnimes = SAMPLE_ANIMES.filter(anime => {
+    // Si la pestaña es 'favorites', solo los que están en la lista
+    if (activeCategoryTab === 'favorites') {
+      return favorites.some(f => f.id === anime.id);
+    }
+    // Si la pestaña es 'today', animes estrenados hoy o recientemente
+    if (activeCategoryTab === 'today') {
+      const isToday = anime.timeAgo.toLowerCase().includes('hoy') || anime.timeAgo.toLowerCase().includes('reciente') || anime.timeAgo.toLowerCase().includes('ayer');
+      if (!isToday) return false;
+    }
+    // Si hay filtro de búsqueda activo
+    const query = (activeSearchFilter || searchQuery).trim().toLowerCase();
+    if (!query) return true;
+    return (
+      anime.title.toLowerCase().includes(query) ||
+      anime.genre.toLowerCase().includes(query) ||
+      anime.synopsis.toLowerCase().includes(query) ||
+      anime.broadcastSchedule.toLowerCase().includes(query) ||
+      anime.server.toLowerCase().includes(query)
+    );
+  });
+
+  const currentAnimeId = selectedAnime ? selectedAnime.id : displayedAnimes[focusedIndex]?.id;
   const isCurrentFavorite = favorites.some(f => f.id === currentAnimeId);
 
   // Mostrar notificación breve tipo SnackBar
@@ -147,6 +304,17 @@ export const TvSimulator: React.FC = () => {
     setTimeout(() => {
       setActiveToast(null);
     }, 2500);
+  };
+
+  // Abrir y reproducir directamente un anime específico
+  const handleSelectAnime = (anime: AnimeItem, idx?: number) => {
+    if (idx !== undefined) {
+      setFocusedIndex(idx);
+    }
+    setSelectedAnime(anime);
+    setIsPlayingVideo(true);
+    setHistoryStack(prev => [...prev, `anime-${anime.id}`]);
+    setBlockedAdsCount(prev => prev + 2);
   };
 
   // Keyboard navigation for TV D-Pad remote control emulation
@@ -159,18 +327,20 @@ export const TvSimulator: React.FC = () => {
         return;
       }
 
+      const totalItems = displayedAnimes.length || 1;
+
       if (e.key === 'ArrowRight') {
         e.preventDefault();
-        setFocusedIndex(prev => (prev + 1) % SAMPLE_ANIMES.length);
+        setFocusedIndex(prev => (prev + 1) % totalItems);
       } else if (e.key === 'ArrowLeft') {
         e.preventDefault();
-        setFocusedIndex(prev => (prev - 1 + SAMPLE_ANIMES.length) % SAMPLE_ANIMES.length);
+        setFocusedIndex(prev => (prev - 1 + totalItems) % totalItems);
       } else if (e.key === 'ArrowDown') {
         e.preventDefault();
-        setFocusedIndex(prev => (prev + 3) % SAMPLE_ANIMES.length);
+        setFocusedIndex(prev => (prev + 3) % totalItems);
       } else if (e.key === 'ArrowUp') {
         e.preventDefault();
-        setFocusedIndex(prev => (prev - 3 + SAMPLE_ANIMES.length) % SAMPLE_ANIMES.length);
+        setFocusedIndex(prev => (prev - 3 + totalItems) % totalItems);
       } else if (e.key === 'Enter') {
         e.preventDefault();
         handleSelectCurrent();
@@ -182,7 +352,7 @@ export const TvSimulator: React.FC = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [focusedIndex, isPlayingVideo, historyStack, showExitDialog, isSearchOpen, showFavoritesModal]);
+  }, [focusedIndex, isPlayingVideo, historyStack, showExitDialog, isSearchOpen, showFavoritesModal, displayedAnimes]);
 
   const handleSelectCurrent = () => {
     if (showExitDialog) {
@@ -195,11 +365,12 @@ export const TvSimulator: React.FC = () => {
     if (isPlayingVideo) {
       return;
     }
-    const current = SAMPLE_ANIMES[focusedIndex];
-    setSelectedAnime(current);
-    setIsPlayingVideo(true);
-    setHistoryStack(prev => [...prev, `anime-${current.id}`]);
-    setBlockedAdsCount(prev => prev + 2);
+    if (displayedAnimes.length > 0) {
+      const current = displayedAnimes[Math.min(focusedIndex, displayedAnimes.length - 1)];
+      if (current) {
+        handleSelectAnime(current);
+      }
+    }
   };
 
   const handleBackNavigation = () => {
@@ -242,40 +413,58 @@ export const TvSimulator: React.FC = () => {
     setShowExitDialog(false);
     setShowFavoritesModal(false);
     setIsSearchOpen(false);
+    setActiveSearchFilter('');
+    setSearchQuery('');
+    setActiveCategoryTab('airing');
     setHistoryStack(['home']);
     setFocusedIndex(0);
   };
 
-  // Toggle Favorito Rápido (Sin preguntas)
-  const handleToggleFavorite = () => {
-    const current = selectedAnime || SAMPLE_ANIMES[focusedIndex];
-    if (!current) return;
-
-    if (favorites.some(f => f.id === current.id)) {
-      setFavorites(prev => prev.filter(f => f.id !== current.id));
-      showToast(`Eliminado de Favoritos: ${current.title}`, false);
+  // Toggle Favorito para cualquier anime puntual
+  const handleToggleSpecificFavorite = (anime: AnimeItem) => {
+    if (favorites.some(f => f.id === anime.id)) {
+      setFavorites(prev => prev.filter(f => f.id !== anime.id));
+      showToast(`Quitado de Favoritos: ${anime.title}`, false);
     } else {
       const newFav: FavoriteItem = {
-        id: current.id,
-        title: current.title,
-        url: `https://jkanime.net/${current.id}/`,
-        savedAt: 'Ahora mismo'
+        id: anime.id,
+        title: anime.title,
+        url: `https://jkanime.net/${anime.id}/`,
+        savedAt: anime.timeAgo || 'Ahora mismo'
       };
       setFavorites(prev => [newFav, ...prev]);
-      showToast(`Guardado en Favoritos: ${current.title}`, true);
+      showToast(`Guardado en Favoritos: ${anime.title}`, true);
     }
   };
 
-  // Ejecutar Búsqueda
+  // Toggle Favorito Rápido (Actual)
+  const handleToggleFavorite = () => {
+    const current = selectedAnime || displayedAnimes[focusedIndex] || SAMPLE_ANIMES[0];
+    if (!current) return;
+    handleToggleSpecificFavorite(current);
+  };
+
+  // Ejecutar Búsqueda y aplicar filtro
   const handleExecuteSearch = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!searchQuery.trim()) return;
-
     const query = searchQuery.trim();
+    if (!query) {
+      setActiveSearchFilter('');
+      return;
+    }
+    setActiveSearchFilter(query);
     setIsSearchOpen(false);
-    showToast(`Buscando "${query}" en jkanime.net/buscar/${encodeURIComponent(query)}/`);
+    setFocusedIndex(0);
+    showToast(`Búsqueda: "${query}" (${SAMPLE_ANIMES.filter(a => a.title.toLowerCase().includes(query.toLowerCase())).length} resultados)`);
     setHistoryStack(prev => [...prev, `search-${query}`]);
+  };
+
+  // Limpiar filtro de búsqueda
+  const handleClearSearch = () => {
+    setActiveSearchFilter('');
     setSearchQuery('');
+    setFocusedIndex(0);
+    showToast('Filtro de búsqueda restablecido');
   };
 
   return (
@@ -283,16 +472,17 @@ export const TvSimulator: React.FC = () => {
       {/* Control bar / Mode switcher */}
       <div className="w-full max-w-6xl flex flex-wrap items-center justify-between gap-4 p-4 bg-[#141721] rounded-2xl border border-cyan-500/20 backdrop-blur">
         <div className="flex items-center gap-3">
-          <div className="w-3 h-3 rounded-full bg-cyan-400 animate-pulse" />
+          <div className="w-3 h-3 rounded-full bg-rose-500 animate-ping" />
           <div>
             <h2 className="text-white font-bold text-base flex items-center gap-2">
-              <span>Emulador en Tiempo Real MiraiPlay</span>
-              <span className="text-[11px] bg-cyan-500/20 text-cyan-400 px-2.5 py-0.5 rounded-full font-mono uppercase tracking-wider">
-                Buscador + Favoritos
+              <span>MiraiPlay • Animés en Emisión</span>
+              <span className="text-[11px] bg-rose-500/20 text-rose-400 border border-rose-500/30 px-2.5 py-0.5 rounded-full font-mono uppercase tracking-wider flex items-center gap-1">
+                <span className="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse" />
+                Simulcast en Vivo
               </span>
             </h2>
             <p className="text-xs text-slate-400">
-              Compatible con Smart TV Caixun, Android TV (Leanback) y Celulares Android.
+              Episodios de estreno transmitidos en vivo desde jkanime.net para Smart TV Caixun y Android Móvil.
             </p>
           </div>
         </div>
@@ -343,23 +533,40 @@ export const TvSimulator: React.FC = () => {
             {/* Top Bar - With Search Bar and Quick Favorite Button */}
             <div className="h-14 bg-[#0D0E12] border-b border-[#1E2230] px-3 flex items-center justify-between z-30 relative select-none">
               {isSearchOpen ? (
-                /* Search Field View */
+                /* Search Field View - Conexión directa a jkanime.net/buscar/ */
                 <form onSubmit={handleExecuteSearch} className="flex-1 flex items-center gap-2">
                   <Search className="w-4 h-4 text-cyan-400 flex-shrink-0" />
-                  <input
-                    ref={searchInputRef}
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Escribe el nombre del anime..."
-                    autoFocus
-                    className="flex-1 bg-transparent text-xs text-white placeholder-slate-500 focus:outline-hidden"
-                  />
+                  <div className="flex-1 flex flex-col justify-center overflow-hidden">
+                    <input
+                      ref={searchInputRef}
+                      type="text"
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Escribe el nombre del anime..."
+                      autoFocus
+                      className="w-full bg-transparent text-xs text-white placeholder-slate-500 focus:outline-hidden"
+                    />
+                    <span className="text-[9px] text-cyan-400/90 font-mono truncate">
+                      Buscando en: https://jkanime.net/buscar/{encodeURIComponent(searchQuery || '...')}/
+                    </span>
+                  </div>
                   <button
                     type="submit"
-                    className="px-3 py-1 bg-cyan-400 text-[#0D0E12] text-[10px] font-black rounded-lg hover:bg-cyan-300 transition"
+                    className="px-2.5 py-1 bg-cyan-400 text-[#0D0E12] text-[10px] font-black rounded-lg hover:bg-cyan-300 transition whitespace-nowrap"
                   >
-                    BUSCAR
+                    BUSCAR EN JKANIME
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      showToast('Conectando con el buscador de la web jkanime.net...');
+                      setIsSearchOpen(false);
+                      setHistoryStack(prev => [...prev, 'native-search']);
+                    }}
+                    title="Abrir buscador nativo en la página jkanime.net"
+                    className="p-1.5 rounded-lg text-cyan-300 hover:text-white hover:bg-slate-800 transition flex items-center gap-1"
+                  >
+                    <Globe className="w-3.5 h-3.5" />
                   </button>
                   <button
                     type="button"
@@ -373,13 +580,21 @@ export const TvSimulator: React.FC = () => {
                 /* Standard Top Bar View */
                 <>
                   <div className="flex items-center gap-2">
-                    <div className="px-2 py-0.5 rounded bg-gradient-to-r from-cyan-400 to-blue-600 text-[#0D0E12] text-[11px] font-black tracking-widest">
+                    <div className="px-2 py-0.5 rounded bg-gradient-to-r from-rose-500 via-cyan-400 to-blue-600 text-[#0D0E12] text-[11px] font-black tracking-widest">
                       MIRAI
                     </div>
                     <span className="text-white font-bold text-sm tracking-wider">PLAY</span>
                     
+                    {/* Live Broadcast badge */}
+                    <div className="ml-2 hidden sm:flex items-center gap-1.5 bg-rose-950/40 border border-rose-500/40 px-2 py-0.5 rounded-full">
+                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
+                      <span className="text-[10px] font-bold text-rose-300">
+                        EN EMISIÓN
+                      </span>
+                    </div>
+
                     {/* Shield badge */}
-                    <div className="ml-2 hidden sm:flex items-center gap-1.5 bg-[#14272D] border border-cyan-500/40 px-2 py-0.5 rounded-full">
+                    <div className="ml-1 hidden sm:flex items-center gap-1.5 bg-[#14272D] border border-cyan-500/40 px-2 py-0.5 rounded-full">
                       <ShieldCheck className="w-3.5 h-3.5 text-cyan-400" />
                       <span className="text-[10px] font-bold text-cyan-400">
                         {blockedAdsCount}
@@ -395,7 +610,7 @@ export const TvSimulator: React.FC = () => {
                         setIsSearchOpen(true);
                         setTimeout(() => searchInputRef.current?.focus(), 50);
                       }}
-                      title="Buscar Anime"
+                      title="Buscar Anime en Emisión"
                       className="p-1.5 rounded-lg text-slate-300 hover:text-cyan-400 hover:bg-slate-800 transition"
                     >
                       <Search className="w-4 h-4" />
@@ -429,7 +644,7 @@ export const TvSimulator: React.FC = () => {
                     {/* 4. Inicio */}
                     <button
                       onClick={handleHome}
-                      title="Inicio"
+                      title="Inicio (Animés en Emisión)"
                       className="p-1.5 rounded-lg text-slate-300 hover:text-cyan-400 hover:bg-slate-800 transition"
                     >
                       <Home className="w-4 h-4" />
@@ -486,9 +701,14 @@ export const TvSimulator: React.FC = () => {
                       <div className="w-16 h-16 rounded-full bg-cyan-400 text-[#0D0E12] flex items-center justify-center shadow-lg shadow-cyan-400/40 animate-pulse cursor-pointer">
                         <Play className="w-8 h-8 fill-current ml-1" />
                       </div>
-                      <span className="text-xs font-mono text-cyan-300 bg-black/60 px-3 py-1 rounded-full border border-cyan-500/40">
-                        Reproduciendo: {selectedAnime.server}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs font-mono text-cyan-300 bg-black/60 px-3 py-1 rounded-full border border-cyan-500/40">
+                          {selectedAnime.server}
+                        </span>
+                        <span className="text-xs font-mono text-rose-300 bg-rose-950/60 px-3 py-1 rounded-full border border-rose-500/40 font-bold">
+                          ● EN EMISIÓN
+                        </span>
+                      </div>
                     </div>
 
                     <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black to-transparent p-3 flex items-center justify-between text-xs text-slate-300">
@@ -505,6 +725,12 @@ export const TvSimulator: React.FC = () => {
 
                   <div className="flex items-center justify-between bg-[#141721] p-3 rounded-xl border border-slate-800">
                     <div>
+                      <div className="flex items-center gap-2 mb-0.5">
+                        <span className="text-[10px] font-bold text-rose-400 uppercase tracking-wide">
+                          ● Transmisión: {selectedAnime.broadcastSchedule}
+                        </span>
+                        <span className="text-[10px] text-slate-500 font-mono">• {selectedAnime.timeAgo}</span>
+                      </div>
                       <h3 className="font-bold text-sm text-white">{selectedAnime.title}</h3>
                       <p className="text-xs text-cyan-400">{selectedAnime.episode}</p>
                     </div>
@@ -532,82 +758,209 @@ export const TvSimulator: React.FC = () => {
                   </div>
                 </div>
               ) : (
-                /* Home Catalog Screen */
+                /* Home Catalog Screen - Animés en Emisión */
                 <div className="flex flex-col gap-4">
-                  <div className="relative rounded-2xl overflow-hidden border border-cyan-500/30 bg-gradient-to-r from-blue-950 via-[#141721] to-[#0D0E12] p-4 flex flex-col justify-end min-h-[130px]">
-                    <div className="flex items-center gap-2 mb-1">
-                      <Sparkles className="w-4 h-4 text-cyan-400" />
-                      <span className="text-[11px] font-bold text-cyan-400 uppercase tracking-wider">
-                        Buscador y Favoritos Integrados
+                  {/* Hero banner for Airing Animes */}
+                  <div className="relative rounded-2xl overflow-hidden border border-rose-500/30 bg-gradient-to-r from-rose-950/40 via-[#141721] to-[#0D0E12] p-4 flex flex-col justify-end min-h-[135px]">
+                    <div className="flex items-center gap-2 mb-1.5">
+                      <div className="flex items-center gap-1.5 bg-rose-500/20 border border-rose-500/40 px-2.5 py-0.5 rounded-full">
+                        <div className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+                        <span className="text-[10px] font-black text-rose-400 uppercase tracking-wider">
+                          Transmisión Simulcast • Temporada Actual
+                        </span>
+                      </div>
+                      <span className="text-[10px] text-slate-400 font-mono hidden sm:inline">
+                        Episodios recién subidos a jkanime.net
                       </span>
                     </div>
                     <h1 className="text-lg md:text-xl font-black text-white leading-tight">
-                      MiraiPlay Cinema Streaming
+                      Cartelera de Animés en Emisión
                     </h1>
                     <p className="text-xs text-slate-300 line-clamp-2 mt-1 max-w-xl">
-                      Usa la lupa para buscar animes en JKAnime o la estrella para guardar tus series preferidas en la memoria de tu TV Caixun.
+                      Explora y reproduce los últimos capítulos estrenados esta semana en emisión simultánea. Selecciona con el D-Pad o toca para reproducir directamente.
                     </p>
                   </div>
 
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-xs font-bold text-slate-400 tracking-wider uppercase flex items-center gap-1.5">
-                      <Film className="w-3.5 h-3.5 text-cyan-400" />
-                      <span>Catálogo de Episodios Recientes</span>
-                    </h2>
-                    <span className="text-[10px] text-slate-500">
-                      D-Pad para navegar
+                  {/* Filter tabs: Todos en Emisión, Estrenos de Hoy, Mis Favoritos */}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={() => {
+                          setActiveCategoryTab('airing');
+                          setFocusedIndex(0);
+                        }}
+                        className={`text-xs px-3 py-1 rounded-lg font-bold transition flex items-center gap-1.5 ${
+                          activeCategoryTab === 'airing'
+                            ? 'bg-rose-500 text-white shadow-sm shadow-rose-500/30'
+                            : 'bg-[#141721] text-slate-400 hover:text-white border border-slate-800'
+                        }`}
+                      >
+                        <span className="w-2 h-2 rounded-full bg-rose-400 animate-ping" />
+                        <span>En Emisión ({SAMPLE_ANIMES.length})</span>
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          setActiveCategoryTab('today');
+                          setFocusedIndex(0);
+                        }}
+                        className={`text-xs px-3 py-1 rounded-lg font-bold transition flex items-center gap-1.5 ${
+                          activeCategoryTab === 'today'
+                            ? 'bg-cyan-500 text-[#0D0E12] shadow-sm shadow-cyan-500/30'
+                            : 'bg-[#141721] text-slate-400 hover:text-white border border-slate-800'
+                        }`}
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
+                        <span>Estrenos de Hoy</span>
+                      </button>
+
+                      <button
+                        onClick={() => {
+                          setActiveCategoryTab('favorites');
+                          setFocusedIndex(0);
+                        }}
+                        className={`text-xs px-3 py-1 rounded-lg font-bold transition flex items-center gap-1.5 ${
+                          activeCategoryTab === 'favorites'
+                            ? 'bg-cyan-500 text-[#0D0E12] shadow-sm shadow-cyan-500/30'
+                            : 'bg-[#141721] text-slate-400 hover:text-white border border-slate-800'
+                        }`}
+                      >
+                        <Star className="w-3.5 h-3.5 fill-current" />
+                        <span>Favoritos ({favorites.length})</span>
+                      </button>
+                    </div>
+
+                    <span className="text-[10px] text-slate-500 font-mono hidden sm:inline">
+                      D-Pad o Clic para reproducir
                     </span>
                   </div>
 
-                  <div className={`grid gap-3 ${deviceMode === 'tv' ? 'grid-cols-3' : 'grid-cols-2'}`}>
-                    {SAMPLE_ANIMES.map((anime, idx) => {
-                      const isFocused = focusedIndex === idx;
-                      const isFav = favorites.some(f => f.id === anime.id);
+                  {/* Banner de filtro de búsqueda activo */}
+                  {activeSearchFilter && (
+                    <div className="bg-[#14232C] border border-cyan-500/40 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 text-xs text-cyan-300">
+                        <Search className="w-3.5 h-3.5" />
+                        <span>
+                          Filtro activo: <strong className="text-white">"{activeSearchFilter}"</strong> ({displayedAnimes.length} animes en emisión)
+                        </span>
+                      </div>
+                      <button
+                        onClick={handleClearSearch}
+                        className="text-[11px] bg-cyan-500/20 hover:bg-cyan-500 hover:text-[#0D0E12] text-cyan-300 px-2.5 py-0.5 rounded-md font-semibold transition"
+                      >
+                        Limpiar filtro
+                      </button>
+                    </div>
+                  )}
 
-                      return (
-                        <div
-                          key={anime.id}
-                          onClick={() => {
-                            setFocusedIndex(idx);
-                            handleSelectCurrent();
-                          }}
-                          className={`group relative rounded-xl overflow-hidden cursor-pointer transition-all duration-200 border ${
-                            isFocused
-                              ? 'border-cyan-400 ring-4 ring-cyan-400/30 scale-[1.03] shadow-lg shadow-cyan-500/30 bg-[#181d2a]'
-                              : 'border-slate-800 bg-[#141721] hover:border-slate-700'
-                          }`}
-                        >
-                          <div className="aspect-video w-full overflow-hidden relative">
-                            <img
-                              src={anime.thumbnail}
-                              alt={anime.title}
-                              className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
-                            />
-                            <div className="absolute inset-0 bg-gradient-to-t from-[#0D0E12] via-transparent to-transparent" />
-                            <div className="absolute top-1.5 right-1.5 bg-black/70 backdrop-blur text-[10px] text-cyan-300 px-1.5 py-0.5 rounded font-mono font-bold flex items-center gap-1">
-                              {isFav && <Star className="w-3 h-3 text-cyan-400 fill-current" />}
-                              <span>★ {anime.rating}</span>
-                            </div>
-                            {isFocused && (
-                              <div className="absolute top-1.5 left-1.5 bg-cyan-400 text-[#0D0E12] text-[9px] font-black px-1.5 py-0.5 rounded shadow">
-                                FOCUS
+                  {displayedAnimes.length === 0 ? (
+                    <div className="py-12 px-4 text-center rounded-2xl bg-[#141721] border border-slate-800 flex flex-col items-center justify-center gap-3">
+                      <div className="w-12 h-12 rounded-full bg-slate-800 flex items-center justify-center text-slate-400">
+                        <Search className="w-6 h-6" />
+                      </div>
+                      <h4 className="text-sm font-bold text-white">
+                        {activeCategoryTab === 'favorites'
+                          ? 'No tienes series en emisión guardadas en Favoritos'
+                          : `No se encontraron animes en emisión para "${activeSearchFilter}"`}
+                      </h4>
+                      <p className="text-xs text-slate-400 max-w-sm">
+                        {activeCategoryTab === 'favorites'
+                          ? 'Toca la estrella en cualquier anime en emisión para agregarlo a tu lista rápida.'
+                          : 'Prueba buscar por títulos de la temporada como "Dandadan", "Dragon Ball", "Re:Zero", "Bleach", "Blue Lock" o "Ranma".'}
+                      </p>
+                      <button
+                        onClick={() => {
+                          setActiveCategoryTab('airing');
+                          handleClearSearch();
+                        }}
+                        className="px-4 py-1.5 bg-rose-500 text-white text-xs font-bold rounded-lg hover:bg-rose-600 transition"
+                      >
+                        Ver todos los animés en emisión
+                      </button>
+                    </div>
+                  ) : (
+                    <div className={`grid gap-3 ${deviceMode === 'tv' ? 'grid-cols-3' : 'grid-cols-2'}`}>
+                      {displayedAnimes.map((anime, idx) => {
+                        const isFocused = focusedIndex === idx;
+                        const isFav = favorites.some(f => f.id === anime.id);
+
+                        return (
+                          <div
+                            key={anime.id}
+                            onClick={() => handleSelectAnime(anime, idx)}
+                            className={`group relative rounded-xl overflow-hidden cursor-pointer transition-all duration-200 border ${
+                              isFocused
+                                ? 'border-cyan-400 ring-4 ring-cyan-400/30 scale-[1.03] shadow-lg shadow-cyan-500/30 bg-[#181d2a]'
+                                : 'border-slate-800 bg-[#141721] hover:border-slate-700'
+                            }`}
+                          >
+                            <div className="aspect-video w-full overflow-hidden relative">
+                              <img
+                                src={anime.thumbnail}
+                                alt={anime.title}
+                                className="w-full h-full object-cover group-hover:scale-105 transition duration-300"
+                              />
+                              <div className="absolute inset-0 bg-gradient-to-t from-[#0D0E12] via-transparent to-transparent" />
+                              
+                              {/* Airing badge & Focus */}
+                              <div className="absolute top-1.5 left-1.5 flex items-center gap-1 z-10">
+                                <span className="bg-rose-600/90 text-white text-[9px] font-black px-1.5 py-0.5 rounded flex items-center gap-1 shadow">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                                  EN EMISIÓN
+                                </span>
+                                {isFocused && (
+                                  <div className="bg-cyan-400 text-[#0D0E12] text-[9px] font-black px-1.5 py-0.5 rounded shadow">
+                                    FOCUS
+                                  </div>
+                                )}
                               </div>
-                            )}
-                          </div>
 
-                          <div className="p-2.5">
-                            <h4 className="text-xs font-bold text-white truncate group-hover:text-cyan-300 transition">
-                              {anime.title}
-                            </h4>
-                            <div className="flex items-center justify-between mt-1 text-[10px]">
-                              <span className="text-cyan-400 font-medium">{anime.episode}</span>
-                              <span className="text-slate-500">{anime.server}</span>
+                              {/* Time tag & Favorite Button */}
+                              <div className="absolute top-1.5 right-1.5 flex items-center gap-1 z-10">
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleToggleSpecificFavorite(anime);
+                                  }}
+                                  title={isFav ? "Quitar de favoritos" : "Guardar en favoritos"}
+                                  className={`p-1 rounded-md backdrop-blur transition ${
+                                    isFav
+                                      ? 'bg-cyan-500 text-[#0D0E12] shadow-sm shadow-cyan-400/50'
+                                      : 'bg-black/70 text-slate-300 hover:text-cyan-400 hover:bg-black/90'
+                                  }`}
+                                >
+                                  <Star className={`w-3.5 h-3.5 ${isFav ? 'fill-current' : ''}`} />
+                                </button>
+                                <div className="bg-black/75 backdrop-blur text-[10px] text-rose-300 px-1.5 py-0.5 rounded font-mono font-bold">
+                                  {anime.timeAgo}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="p-2.5">
+                              <div className="flex items-center justify-between text-[10px] mb-1">
+                                <span className="text-rose-400 font-bold uppercase tracking-wider text-[9px] flex items-center gap-1">
+                                  <span>●</span> {anime.broadcastSchedule}
+                                </span>
+                                <span className="text-slate-400 font-mono text-[9px]">★ {anime.rating}</span>
+                              </div>
+                              <h4 className="text-xs font-bold text-white truncate group-hover:text-cyan-300 transition">
+                                {anime.title}
+                              </h4>
+                              <p className="text-[10px] text-slate-400 truncate mb-1">
+                                {anime.genre}
+                              </p>
+                              <div className="flex items-center justify-between text-[10px] pt-1 border-t border-slate-800/80">
+                                <span className="text-cyan-400 font-bold">{anime.episode}</span>
+                                <span className="text-slate-500">{anime.server}</span>
+                              </div>
                             </div>
                           </div>
-                        </div>
-                      );
-                    })}
-                  </div>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -644,8 +997,7 @@ export const TvSimulator: React.FC = () => {
                             onClick={() => {
                               const item = SAMPLE_ANIMES.find(a => a.id === fav.id);
                               if (item) {
-                                setSelectedAnime(item);
-                                setIsPlayingVideo(true);
+                                handleSelectAnime(item);
                                 setShowFavoritesModal(false);
                               }
                             }}
@@ -770,7 +1122,7 @@ export const TvSimulator: React.FC = () => {
             {/* D-Pad Circle */}
             <div className="relative w-44 h-44 mx-auto my-3 bg-[#0D0E12] rounded-full border-4 border-slate-800 p-2 shadow-inner flex items-center justify-center">
               <button
-                onClick={() => setFocusedIndex(prev => (prev - 3 + SAMPLE_ANIMES.length) % SAMPLE_ANIMES.length)}
+                onClick={() => setFocusedIndex(prev => (prev - 3 + (displayedAnimes.length || 1)) % (displayedAnimes.length || 1))}
                 className="absolute top-2 inset-x-0 mx-auto w-12 h-10 flex items-center justify-center text-slate-400 hover:text-cyan-400 hover:bg-slate-800/80 rounded-t-xl transition active:scale-95"
                 title="Arriba"
               >
@@ -778,7 +1130,7 @@ export const TvSimulator: React.FC = () => {
               </button>
 
               <button
-                onClick={() => setFocusedIndex(prev => (prev + 3) % SAMPLE_ANIMES.length)}
+                onClick={() => setFocusedIndex(prev => (prev + 3) % (displayedAnimes.length || 1))}
                 className="absolute bottom-2 inset-x-0 mx-auto w-12 h-10 flex items-center justify-center text-slate-400 hover:text-cyan-400 hover:bg-slate-800/80 rounded-b-xl transition active:scale-95"
                 title="Abajo"
               >
@@ -786,7 +1138,7 @@ export const TvSimulator: React.FC = () => {
               </button>
 
               <button
-                onClick={() => setFocusedIndex(prev => (prev - 1 + SAMPLE_ANIMES.length) % SAMPLE_ANIMES.length)}
+                onClick={() => setFocusedIndex(prev => (prev - 1 + (displayedAnimes.length || 1)) % (displayedAnimes.length || 1))}
                 className="absolute left-2 inset-y-0 my-auto w-10 h-12 flex items-center justify-center text-slate-400 hover:text-cyan-400 hover:bg-slate-800/80 rounded-l-xl transition active:scale-95"
                 title="Izquierda"
               >
@@ -794,7 +1146,7 @@ export const TvSimulator: React.FC = () => {
               </button>
 
               <button
-                onClick={() => setFocusedIndex(prev => (prev + 1) % SAMPLE_ANIMES.length)}
+                onClick={() => setFocusedIndex(prev => (prev + 1) % (displayedAnimes.length || 1))}
                 className="absolute right-2 inset-y-0 my-auto w-10 h-12 flex items-center justify-center text-slate-400 hover:text-cyan-400 hover:bg-slate-800/80 rounded-r-xl transition active:scale-95"
                 title="Derecha"
               >

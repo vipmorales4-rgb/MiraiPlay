@@ -828,6 +828,38 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  /// Abrir y enfocar directamente el buscador nativo de la página jkanime.net
+  Future<void> _openNativeWebSearch() async {
+    setState(() {
+      _isSearchOpen = false;
+    });
+    if (_webViewController == null) return;
+    try {
+      await _webViewController!.evaluateJavascript(
+        source: '''
+        (function() {
+          // 1. Activar botón de búsqueda de la cabecera en jkanime.net si existe
+          const searchBtn = document.querySelector('.search-switch, .search-btn, a[href*="buscar"], .header__right .icon_search');
+          if (searchBtn) {
+            searchBtn.click();
+          }
+          // 2. Enfocar el input de búsqueda nativo de la web
+          const searchInput = document.querySelector('#search-input, input[name="buscar"], input[type="search"], .search-box input');
+          if (searchInput) {
+            searchInput.focus();
+            searchInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          } else {
+            // Si estamos en otra página, cargar directamente la sección de búsqueda de jkanime.net
+            window.location.href = 'https://jkanime.net/buscar/';
+          }
+        })();
+        ''',
+      );
+    } catch (e) {
+      _loadUrlInWebView('https://jkanime.net/buscar/');
+    }
+  }
+
   void _loadUrlInWebView(String url) {
     if (_webViewController != null) {
       _webViewController!.loadUrl(
@@ -1274,12 +1306,39 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
+        const SizedBox(width: 6),
+
+        // Badge indicador de Animés en Emisión
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+          decoration: BoxDecoration(
+            color: const Color(0xFF381219),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: const Color(0xFFFF3366).withOpacity(0.6)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: const [
+              Icon(Icons.fiber_manual_record, color: Color(0xFFFF3366), size: 8),
+              SizedBox(width: 4),
+              Text(
+                'EN EMISIÓN',
+                style: TextStyle(
+                  color: Color(0xFFFF8099),
+                  fontSize: 9.5,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.6,
+                ),
+              ),
+            ],
+          ),
+        ),
 
         const Spacer(),
 
         // 1. Buscador Integrado
         IconButton(
-          tooltip: 'Buscar anime',
+          tooltip: 'Buscar anime en emisión',
           icon: const Icon(Icons.search_rounded, color: Colors.white70, size: 22),
           onPressed: () {
             setState(() {
@@ -1327,9 +1386,9 @@ class _HomeScreenState extends State<HomeScreen> {
           onPressed: _openFavoritesSheet,
         ),
 
-        // 4. Inicio
+        // 4. Animés en Emisión (Inicio)
         IconButton(
-          tooltip: 'Inicio (JKAnime)',
+          tooltip: 'Animés en Emisión (JKAnime)',
           icon: const Icon(Icons.home_rounded, color: Colors.white70, size: 21),
           onPressed: () {
             _loadUrlInWebView(_initialUrl);
@@ -1396,16 +1455,21 @@ class _HomeScreenState extends State<HomeScreen> {
           style: ElevatedButton.styleFrom(
             backgroundColor: const Color(0xFF00F0FF),
             foregroundColor: const Color(0xFF0D0E12),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
           ),
           onPressed: _executeSearch,
           child: const Text(
-            'BUSCAR',
-            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11),
+            'BUSCAR EN JKANIME',
+            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 10),
           ),
         ),
         const SizedBox(width: 4),
+        IconButton(
+          tooltip: 'Abrir buscador en la web de jkanime.net',
+          icon: const Icon(Icons.travel_explore_rounded, color: Color(0xFF00F0FF), size: 20),
+          onPressed: _openNativeWebSearch,
+        ),
         IconButton(
           tooltip: 'Cerrar buscador',
           icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 20),

@@ -164,23 +164,38 @@ class MainActivity: FlutterActivity() {
     path: 'android/settings.gradle',
     category: 'android',
     language: 'groovy',
-    description: 'Configuración clásica y estable de plugins de Flutter SDK compatible con app_plugin_loader.',
-    content: `include ':app'
+    description: 'Configuración estándar de plugins de Flutter SDK compatible con AGP 8.3.2 y Gradle 8.4.',
+    content: `pluginManagement {
+    def flutterSdkPath = {
+        def properties = new Properties()
+        def localPropertiesFile = file("local.properties")
+        if (localPropertiesFile.exists()) {
+            localPropertiesFile.withInputStream { properties.load(it) }
+        }
+        def sdk = properties.getProperty("flutter.sdk")
+        if (sdk == null || sdk.trim().isEmpty()) {
+            sdk = System.getenv("FLUTTER_ROOT") ?: System.getenv("FLUTTER_HOME")
+        }
+        assert sdk != null && !sdk.trim().isEmpty() : "flutter.sdk no encontrado en local.properties ni en variables de entorno."
+        return sdk.trim()
+    }()
 
-def localPropertiesFile = new File(rootProject.projectDir, "local.properties")
-def properties = new Properties()
+    includeBuild("\${flutterSdkPath}/packages/flutter_tools/gradle")
 
-if (localPropertiesFile.exists()) {
-    localPropertiesFile.withReader("UTF-8") { reader -> properties.load(reader) }
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
 }
 
-def flutterSdkPath = properties.getProperty("flutter.sdk")
-if (flutterSdkPath == null || flutterSdkPath.trim().isEmpty()) {
-    flutterSdkPath = System.getenv("FLUTTER_ROOT") ?: System.getenv("FLUTTER_HOME")
+plugins {
+    id "dev.flutter.flutter-plugin-loader" version "1.0.0"
+    id "com.android.application" version "8.3.2" apply false
+    id "org.jetbrains.kotlin.android" version "1.9.24" apply false
 }
-assert flutterSdkPath != null && !flutterSdkPath.trim().isEmpty() : "flutter.sdk no encontrado en local.properties ni en variables de entorno."
 
-apply from: "\${flutterSdkPath}/packages/flutter_tools/gradle/app_plugin_loader.gradle"`
+include ":app"`
   },
   {
     id: 'root_gradle',
@@ -188,21 +203,8 @@ apply from: "\${flutterSdkPath}/packages/flutter_tools/gradle/app_plugin_loader.
     path: 'android/build.gradle',
     category: 'android',
     language: 'groovy',
-    description: 'Gradle raíz con buildscript clásico, AGP 8.0.2, Kotlin 1.9.0 y compatibilidad Java 17.',
-    content: `buildscript {
-    ext.kotlin_version = '1.9.0'
-    repositories {
-        google()
-        mavenCentral()
-    }
-
-    dependencies {
-        classpath 'com.android.tools.build:gradle:8.0.2'
-        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:\$kotlin_version"
-    }
-}
-
-allprojects {
+    description: 'Gradle raíz minimalista para AGP 8.3 con desactivación de R8 en subproyectos.',
+    content: `allprojects {
     repositories {
         google()
         mavenCentral()
@@ -245,8 +247,14 @@ tasks.register("clean", Delete) {
     path: 'android/app/build.gradle',
     category: 'android',
     language: 'groovy',
-    description: 'Gradle de aplicación con apply from flutter.gradle clásico, compileSdkVersion 34 y firmado automatizado.',
-    content: `def localProperties = new Properties()
+    description: 'Gradle de aplicación con plugins block dev.flutter.flutter-gradle-plugin y soporte SDK 34.',
+    content: `plugins {
+    id "com.android.application"
+    id "org.jetbrains.kotlin.android"
+    id "dev.flutter.flutter-gradle-plugin"
+}
+
+def localProperties = new Properties()
 def localPropertiesFile = rootProject.file('local.properties')
 if (localPropertiesFile.exists()) {
     localPropertiesFile.withReader('UTF-8') { reader ->
@@ -254,24 +262,12 @@ if (localPropertiesFile.exists()) {
     }
 }
 
-def flutterRoot = localProperties.getProperty('flutter.sdk')
-if (flutterRoot == null || flutterRoot.trim().isEmpty()) {
-    flutterRoot = System.getenv('FLUTTER_ROOT') ?: System.getenv('FLUTTER_HOME')
-}
-if (flutterRoot == null || flutterRoot.trim().isEmpty()) {
-    throw new GradleException("Flutter SDK no encontrado. Define 'flutter.sdk' en local.properties o la variable FLUTTER_ROOT.")
-}
-
 def flutterVersionCode = localProperties.getProperty('flutter.versionCode') ?: '1'
 def flutterVersionName = localProperties.getProperty('flutter.versionName') ?: '1.0.0'
 
-apply plugin: 'com.android.application'
-apply plugin: 'kotlin-android'
-apply from: "\${flutterRoot}/packages/flutter_tools/gradle/flutter.gradle"
-
 android {
     namespace "com.miraiplay.app"
-    compileSdkVersion 34
+    compileSdk 34
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -288,8 +284,8 @@ android {
 
     defaultConfig {
         applicationId "com.miraiplay.app"
-        minSdkVersion 21
-        targetSdkVersion 34
+        minSdk 21
+        targetSdk 34
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
         multiDexEnabled true
@@ -320,7 +316,7 @@ android {
         }
     }
 
-    packagingOptions {
+    packaging {
         resources {
             excludes += [
                 '/META-INF/{AL2.0,LGPL2.1}',
@@ -353,13 +349,11 @@ dependencies {
     path: 'android/gradle.properties',
     category: 'android',
     language: 'properties',
-    description: 'Propiedades de JVM, AndroidX y bypass de AGP 8/9 incompatibilities.',
+    description: 'Propiedades de JVM, AndroidX y supresión de advertencias de compileSdk 34.',
     content: `org.gradle.jvmargs=-Xmx4096M -XX:MaxMetaspaceSize=1024M -XX:+HeapDumpOnOutOfMemoryError
 android.useAndroidX=true
 android.enableJetifier=true
-android.builtInKotlin=false
-android.newDsl=false
-android.enableLegacyVariantApi=true
+android.suppressUnsupportedCompileSdk=34
 `
   },
   {
@@ -368,12 +362,12 @@ android.enableLegacyVariantApi=true
     path: 'android/gradle/wrapper/gradle-wrapper.properties',
     category: 'android',
     language: 'properties',
-    description: 'Versión oficial y probada de Gradle 8.0.2 compatible con AGP 8.0.2 y Java 17.',
+    description: 'Versión oficial de Gradle 8.4 compatible con AGP 8.3 y Java 17.',
     content: `distributionBase=GRADLE_USER_HOME
 distributionPath=wrapper/dists
 zipStoreBase=GRADLE_USER_HOME
 zipStorePath=wrapper/dists
-distributionUrl=https\\://services.gradle.org/distributions/gradle-8.0.2-all.zip`
+distributionUrl=https\\://services.gradle.org/distributions/gradle-8.4-all.zip`
   },
   {
     id: 'main_dart',
@@ -2286,13 +2280,12 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-          cache: 'gradle'
 
-      - name: Configurar Flutter (Canal Stable)
+      - name: Configurar Flutter (Canal Stable sin caché corrupta)
         uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
-          cache: true
+          cache: false
 
       - name: Desactivar analíticas de Flutter
         run: flutter config --no-analytics
@@ -2309,8 +2302,17 @@ jobs:
           mkdir -p android/app
           cp ~/.android/debug.keystore android/app/debug.keystore
 
-      - name: Asegurar permisos de Gradle Wrapper
-        run: chmod +x android/gradlew
+      - name: Asegurar Gradle Wrapper y Binarios
+        run: |
+          mkdir -p android/gradle/wrapper
+          # Si gradle-wrapper.jar falta o está corrupto, descargarlo oficialmente
+          if [ ! -s android/gradle/wrapper/gradle-wrapper.jar ] || [ \$(wc -c < android/gradle/wrapper/gradle-wrapper.jar) -lt 10000 ]; then
+            echo "Descargando gradle-wrapper.jar oficial para evitar fallo de GradleWrapperMain..."
+            curl -sSL -o android/gradle/wrapper/gradle-wrapper.jar https://repo.maven.apache.org/maven2/org/gradle/gradle-wrapper/8.4/gradle-wrapper-8.4.jar || \\
+            curl -sSL -o android/gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/flutter/flutter/stable/packages/flutter_tools/templates/app_shared/android.tmpl/gradle/wrapper/gradle-wrapper.jar.tmpl
+          fi
+          chmod +x android/gradlew
+          ls -lh android/gradle/wrapper/
 
       - name: Asegurar local.properties correcto
         run: |
@@ -2328,7 +2330,11 @@ jobs:
         run: flutter pub get
 
       - name: Compilar APK en Modo Release
-        run: flutter build apk --release --no-tree-shake-icons
+        run: |
+          flutter build apk --release --no-tree-shake-icons --verbose || {
+            echo "================ ERROR DETALLADO GRADLE ================"
+            cd android && ./gradlew assembleRelease --stacktrace --info
+          }
 
       - name: Renombrar APK a MiraiPlay-release.apk
         run: |
