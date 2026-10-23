@@ -164,41 +164,23 @@ class MainActivity: FlutterActivity() {
     path: 'android/settings.gradle',
     category: 'android',
     language: 'groovy',
-    description: 'Configuración de plugins y resolución de Flutter SDK compatible con GitHub Actions y local.properties.',
-    content: `pluginManagement {
-    def flutterSdkPath = {
-        def properties = new Properties()
-        def localPropertiesFile = file("local.properties")
-        if (localPropertiesFile.exists()) {
-            localPropertiesFile.withInputStream { properties.load(it) }
-        }
-        def sdk = properties.getProperty("flutter.sdk")
-        if (sdk == null || sdk.trim().isEmpty()) {
-            sdk = System.getenv("FLUTTER_ROOT")
-        }
-        if (sdk == null || sdk.trim().isEmpty()) {
-            sdk = System.getenv("FLUTTER_HOME")
-        }
-        assert sdk != null && !sdk.trim().isEmpty() : "Flutter SDK no encontrado en local.properties ni en variables de entorno."
-        return sdk.trim()
-    }()
+    description: 'Configuración de plugins y resolución de Flutter SDK compatible con app_plugin_loader.',
+    content: `include ':app'
 
-    includeBuild("\${flutterSdkPath}/packages/flutter_tools/gradle")
+def localPropertiesFile = new File(rootProject.projectDir, "local.properties")
+def properties = new Properties()
 
-    repositories {
-        google()
-        mavenCentral()
-        gradlePluginPortal()
-    }
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.withReader("UTF-8") { reader -> properties.load(reader) }
 }
 
-plugins {
-    id "dev.flutter.flutter-plugin-loader" version "1.0.0"
-    id "com.android.application" version "8.3.2" apply false
-    id "org.jetbrains.kotlin.android" version "1.9.24" apply false
+def flutterSdkPath = properties.getProperty("flutter.sdk")
+if (flutterSdkPath == null || flutterSdkPath.trim().isEmpty()) {
+    flutterSdkPath = System.getenv("FLUTTER_ROOT") ?: System.getenv("FLUTTER_HOME")
 }
+assert flutterSdkPath != null && !flutterSdkPath.trim().isEmpty() : "flutter.sdk no encontrado en local.properties ni en variables de entorno."
 
-include ":app"`
+apply from: "\${flutterSdkPath}/packages/flutter_tools/gradle/app_plugin_loader.gradle"`
   },
   {
     id: 'root_gradle',
@@ -206,28 +188,41 @@ include ":app"`
     path: 'android/build.gradle',
     category: 'android',
     language: 'groovy',
-    description: 'Gradle raíz canónico de Flutter con buildDir limpio y compatibilidad de Java 17.',
-    content: `allprojects {
+    description: 'Gradle raíz con buildscript limpio, AGP 8.3, Kotlin 1.9.24 y compatibilidad Java 17.',
+    content: `buildscript {
+    ext.kotlin_version = '1.9.24'
+    repositories {
+        google()
+        mavenCentral()
+    }
+
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.3.2'
+        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:\$kotlin_version"
+    }
+}
+
+allprojects {
     repositories {
         google()
         mavenCentral()
     }
 }
 
-rootProject.buildDir = "../build"
+rootProject.buildDir = '../build'
 subprojects {
     project.buildDir = "\${rootProject.buildDir}/\${project.name}"
 }
 subprojects {
-    if (project.name != 'app') {
-        evaluationDependsOn(':app')
-    }
+    project.evaluationDependsOn(':app')
 
-    // Configurar compatibilidad con Java 17 para librerías y desactivar R8 en subproyectos
+    // Compatibilidad total de librerías y plugins con AGP 8 y Java 17
     afterEvaluate { project ->
         if (project.hasProperty("android")) {
             project.android {
-                compileSdkVersion 34
+                if (namespace == null) {
+                    namespace project.group
+                }
                 buildTypes {
                     release {
                         minifyEnabled false
@@ -250,14 +245,8 @@ tasks.register("clean", Delete) {
     path: 'android/app/build.gradle',
     category: 'android',
     language: 'groovy',
-    description: 'Gradle de aplicación con Java 17, multidex, namespace y firmado debug automatizado.',
-    content: `plugins {
-    id "com.android.application"
-    id "org.jetbrains.kotlin.android"
-    id "dev.flutter.flutter-gradle-plugin"
-}
-
-def localProperties = new Properties()
+    description: 'Gradle de aplicación con apply from flutter.gradle estándar, Java 17, multidex y firmado debug.',
+    content: `def localProperties = new Properties()
 def localPropertiesFile = rootProject.file('local.properties')
 if (localPropertiesFile.exists()) {
     localPropertiesFile.withReader('UTF-8') { reader ->
@@ -265,12 +254,24 @@ if (localPropertiesFile.exists()) {
     }
 }
 
+def flutterRoot = localProperties.getProperty('flutter.sdk')
+if (flutterRoot == null || flutterRoot.trim().isEmpty()) {
+    flutterRoot = System.getenv('FLUTTER_ROOT') ?: System.getenv('FLUTTER_HOME')
+}
+if (flutterRoot == null || flutterRoot.trim().isEmpty()) {
+    throw new GradleException("Flutter SDK no encontrado. Define 'flutter.sdk' en local.properties o la variable FLUTTER_ROOT.")
+}
+
 def flutterVersionCode = localProperties.getProperty('flutter.versionCode') ?: '1'
 def flutterVersionName = localProperties.getProperty('flutter.versionName') ?: '1.0.0'
 
+apply plugin: 'com.android.application'
+apply plugin: 'kotlin-android'
+apply from: "\${flutterRoot}/packages/flutter_tools/gradle/flutter.gradle"
+
 android {
     namespace "com.miraiplay.app"
-    compileSdk 34
+    compileSdkVersion 34
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -287,8 +288,8 @@ android {
 
     defaultConfig {
         applicationId "com.miraiplay.app"
-        minSdk 21
-        targetSdk 34
+        minSdkVersion 21
+        targetSdkVersion 34
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
         multiDexEnabled true
@@ -319,7 +320,7 @@ android {
         }
     }
 
-    packaging {
+    packagingOptions {
         resources {
             excludes += [
                 '/META-INF/{AL2.0,LGPL2.1}',
@@ -2013,6 +2014,18 @@ jobs:
 
       - name: Asegurar permisos de Gradle Wrapper
         run: chmod +x android/gradlew
+
+      - name: Asegurar local.properties correcto
+        run: |
+          mkdir -p android
+          FLUTTER_SDK_DIR="\$(dirname \$(dirname \$(which flutter)))"
+          echo "flutter.sdk=\$FLUTTER_SDK_DIR" > android/local.properties
+          if [ -n "\$ANDROID_HOME" ]; then
+            echo "sdk.dir=\$ANDROID_HOME" >> android/local.properties
+          fi
+          echo "flutter.versionCode=1" >> android/local.properties
+          echo "flutter.versionName=1.0.0" >> android/local.properties
+          cat android/local.properties
 
       - name: Descargar Dependencias del Proyecto
         run: flutter pub get
