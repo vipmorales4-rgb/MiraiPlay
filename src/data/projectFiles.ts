@@ -2257,7 +2257,7 @@ jobs:
         run: flutter config --no-analytics
 
       - name: Aceptar Licencias de Android SDK
-        run: yes | flutter doctor --android-licenses || true
+        run: printf 'y\\ny\\ny\\ny\\ny\\ny\\ny\\n' | flutter doctor --android-licenses || true
 
       - name: Generar Debug Keystore para firmado de Release
         run: |
@@ -2271,14 +2271,29 @@ jobs:
       - name: Asegurar Gradle Wrapper y Binarios
         run: |
           mkdir -p android/gradle/wrapper
-          # Si gradle-wrapper.jar falta o está corrupto, descargarlo oficialmente
-          if [ ! -s android/gradle/wrapper/gradle-wrapper.jar ] || [ \$(wc -c < android/gradle/wrapper/gradle-wrapper.jar) -lt 10000 ]; then
-            echo "Descargando gradle-wrapper.jar oficial para evitar fallo de GradleWrapperMain..."
-            curl -sSL -o android/gradle/wrapper/gradle-wrapper.jar https://repo.maven.apache.org/maven2/org/gradle/gradle-wrapper/8.4/gradle-wrapper-8.4.jar || \\
-            curl -sSL -o android/gradle/wrapper/gradle-wrapper.jar https://raw.githubusercontent.com/flutter/flutter/stable/packages/flutter_tools/templates/app_shared/android.tmpl/gradle/wrapper/gradle-wrapper.jar.tmpl
+          JAR_PATH="android/gradle/wrapper/gradle-wrapper.jar"
+          
+          # Verificar si el archivo jar ya existe y es un binario válido (> 20KB)
+          VALID_JAR=false
+          if [ -f "\$JAR_PATH" ] && [ -s "\$JAR_PATH" ]; then
+            JAR_SIZE=\$(wc -c "\$JAR_PATH" 2>/dev/null | awk '{print \$1}')
+            if [ "\${JAR_SIZE:-0}" -gt 20000 ]; then
+              VALID_JAR=true
+            fi
           fi
+
+          if [ "\$VALID_JAR" = "false" ]; then
+            echo "gradle-wrapper.jar no encontrado o dañado. Generando wrapper oficial con Flutter..."
+            flutter create --platforms=android /tmp/mirai_temp
+            cp /tmp/mirai_temp/android/gradle/wrapper/gradle-wrapper.jar "\$JAR_PATH"
+            if [ ! -f android/gradlew ]; then
+              cp /tmp/mirai_temp/android/gradlew android/gradlew
+            fi
+            rm -rf /tmp/mirai_temp
+          fi
+
           chmod +x android/gradlew
-          ls -lh android/gradle/wrapper/
+          ls -lh "\$JAR_PATH"
 
       - name: Asegurar local.properties correcto
         run: |
