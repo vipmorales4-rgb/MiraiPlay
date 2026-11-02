@@ -40,6 +40,7 @@ jobs:
           fi
           mkdir -p android/app
           cp ~/.android/debug.keystore android/app/debug.keystore
+          ls -la android/app/debug.keystore
 
       - name: Asegurar Gradle Wrapper y Binarios
         run: |
@@ -85,7 +86,7 @@ jobs:
 
       - name: Compilar APK en Modo Release
         run: |
-          flutter build apk --release --no-tree-shake-icons
+          flutter build apk --release --no-tree-shake-icons --verbose
 
       - name: Renombrar APK a MiraiPlay-release.apk
         run: |

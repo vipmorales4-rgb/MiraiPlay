@@ -132,6 +132,48 @@ flutter:
 </resources>`
   },
   {
+    id: 'colors_xml',
+    name: 'colors.xml',
+    path: 'android/app/src/main/res/values/colors.xml',
+    category: 'android',
+    language: 'xml',
+    description: 'Paleta de colores nativa de Android para prevenir errores de recursos AAPT2 en drawables.',
+    content: `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#000000</color>
+    <color name="primary_cyan">#00F0FF</color>
+    <color name="background_dark">#0D0E12</color>
+</resources>`
+  },
+  {
+    id: 'proguard_rules',
+    name: 'proguard-rules.pro',
+    path: 'android/app/proguard-rules.pro',
+    category: 'android',
+    language: 'properties',
+    description: 'Reglas de protección de ProGuard/R8 para Flutter InAppWebView, WebKit y bindings nativos en release.',
+    content: `# Flutter Wrapper Rules
+-keep class io.flutter.app.** { *; }
+-keep class io.flutter.plugin.**  { *; }
+-keep class io.flutter.util.**  { *; }
+-keep class io.flutter.view.**  { *; }
+-keep class io.flutter.**  { *; }
+-keep class io.flutter.plugins.**  { *; }
+
+# Flutter InAppWebView Proguard Rules
+-keep class com.pichillilorenzo.flutter_inappwebview_android.** { *; }
+-dontwarn com.pichillilorenzo.flutter_inappwebview_android.**
+
+# WebKit JavascriptInterface Protection
+-keepclassmembers class * {
+    @android.webkit.JavascriptInterface <methods>;
+}
+
+# General Keep Options
+-dontwarn okio.**
+-dontwarn javax.annotation.**`
+  },
+  {
     id: 'ic_launcher_xml',
     name: 'ic_launcher.xml',
     path: 'android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml',
@@ -193,6 +235,7 @@ plugins {
     id "dev.flutter.flutter-plugin-loader" version "1.0.0"
     id "com.android.application" version "8.3.2" apply false
     id "org.jetbrains.kotlin.android" version "1.9.24" apply false
+    id "dev.flutter.flutter-gradle-plugin" version "1.0.0" apply false
 }
 
 include ":app"`
@@ -203,7 +246,7 @@ include ":app"`
     path: 'android/build.gradle',
     category: 'android',
     language: 'groovy',
-    description: 'Gradle raíz minimalista para AGP 8.3 con desactivación de R8 en subproyectos.',
+    description: 'Gradle raíz limpio sin dependencias circulares ni buildDir obsoletos que rompan Gradle 8+.',
     content: `allprojects {
     repositories {
         google()
@@ -211,16 +254,21 @@ include ":app"`
     }
 }
 
-rootProject.buildDir = '../build'
+// Fallback de namespace para librerías o plugins de Flutter antiguos
 subprojects {
-    project.buildDir = "\${rootProject.buildDir}/\${project.name}"
-}
-subprojects {
-    project.evaluationDependsOn(':app')
+    afterEvaluate { project ->
+        if (project.hasProperty('android')) {
+            project.android {
+                if (namespace == null) {
+                    namespace project.group
+                }
+            }
+        }
+    }
 }
 
 tasks.register("clean", Delete) {
-    delete rootProject.buildDir
+    delete rootProject.layout.buildDirectory
 }
 `
   },
@@ -230,7 +278,7 @@ tasks.register("clean", Delete) {
     path: 'android/app/build.gradle',
     category: 'android',
     language: 'groovy',
-    description: 'Gradle de aplicación con plugins block dev.flutter.flutter-gradle-plugin y soporte SDK 34.',
+    description: 'Gradle de aplicación con bloque explícito signingConfigs.release para compilación en GitHub Actions.',
     content: `plugins {
     id "com.android.application"
     id "org.jetbrains.kotlin.android"
@@ -251,6 +299,7 @@ def flutterVersionName = localProperties.getProperty('flutter.versionName') ?: '
 android {
     namespace "com.miraiplay.app"
     compileSdk 34
+    ndkVersion flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
@@ -274,11 +323,30 @@ android {
         multiDexEnabled true
     }
 
+    signingConfigs {
+        debug {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+        release {
+            storeFile file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+
     buildTypes {
         release {
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.release
             minifyEnabled false
             shrinkResources false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        debug {
+            signingConfig signingConfigs.debug
         }
     }
 
@@ -315,11 +383,14 @@ dependencies {
     path: 'android/gradle.properties',
     category: 'android',
     language: 'properties',
-    description: 'Propiedades de JVM, AndroidX y supresión de advertencias de compileSdk 34.',
+    description: 'Propiedades de JVM, AndroidX y compatibilidad con AGP 8/9 y Kotlin.',
     content: `org.gradle.jvmargs=-Xmx4096M -XX:MaxMetaspaceSize=1024M -XX:+HeapDumpOnOutOfMemoryError
 android.useAndroidX=true
-android.enableJetifier=true
+android.enableJetifier=false
 android.suppressUnsupportedCompileSdk=34
+android.enableLegacyVariantApi=true
+android.newDsl=false
+android.builtInKotlin=false
 `
   },
   {
@@ -328,12 +399,12 @@ android.suppressUnsupportedCompileSdk=34
     path: 'android/gradle/wrapper/gradle-wrapper.properties',
     category: 'android',
     language: 'properties',
-    description: 'Versión oficial de Gradle 8.4 compatible con AGP 8.3 y Java 17.',
+    description: 'Versión oficial de Gradle 8.5 compatible con AGP 8.3 y Java 17.',
     content: `distributionBase=GRADLE_USER_HOME
 distributionPath=wrapper/dists
 zipStoreBase=GRADLE_USER_HOME
 zipStorePath=wrapper/dists
-distributionUrl=https\\://services.gradle.org/distributions/gradle-8.4-all.zip`
+distributionUrl=https\\://services.gradle.org/distributions/gradle-8.5-all.zip`
   },
   {
     id: 'main_dart',
@@ -2270,7 +2341,7 @@ jobs:
 
       - name: Compilar APK en Modo Release
         run: |
-          flutter build apk --release --no-tree-shake-icons
+          flutter build apk --release --no-tree-shake-icons --verbose
 
       - name: Renombrar APK a MiraiPlay-release.apk
         run: |
