@@ -430,7 +430,7 @@ class MiraiPlayApp extends StatelessWidget {
     path: 'lib/screens/home_screen.dart',
     category: 'flutter',
     language: 'dart',
-    description: 'Pantalla principal con navegación garantizada en fichas, capítulos, cambio de servidores, buscador directo e inyección JS.',
+    description: 'Pantalla principal con botón destacado hacia el directorio de jkanime.net, buscador web nativo, D-Pad para TV y favoritos con shared_preferences.',
     content: `import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -798,11 +798,6 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _showTopBar = true;
   bool _isFirstLoad = true;
 
-  // Estado del Buscador Integrado
-  bool _isSearchOpen = false;
-  final TextEditingController _searchController = TextEditingController();
-  final FocusNode _searchFocusNode = FocusNode();
-
   // Estado de Favoritos
   List<FavoriteAnime> _favorites = [];
   bool _isCurrentUrlFavorite = false;
@@ -864,8 +859,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
-    _searchController.dispose();
-    _searchFocusNode.dispose();
     _tvFocusNode.dispose();
     super.dispose();
   }
@@ -1225,41 +1218,18 @@ class _HomeScreenState extends State<HomeScreen> {
   // BUSCADOR INTEGRADO DIRECTO E INYECCIÓN JS
   // ==========================================
 
-  void _executeSearch() {
-    final query = _searchController.text.trim();
-    if (query.isEmpty) return;
+  // ==========================================
+  // NAVEGACIÓN A SECCIONES PRINCIPALES
+  // ==========================================
 
-    final encoded = Uri.encodeComponent(query);
-    final searchUrl = 'https://jkanime.net/buscar/$encoded/';
+  /// Cargar directamente el Directorio oficial con buscador y filtros nativos de jkanime.net
+  void _openDirectorio() {
+    _loadUrlInWebView('https://jkanime.net/directorio/');
+  }
 
-    setState(() {
-      _isSearchOpen = false;
-      _isLoading = true;
-    });
-
-    _searchFocusNode.unfocus();
-    _tvFocusNode.requestFocus();
-
-    // 1. Navegación directa vía URL
-    _loadUrlInWebView(searchUrl);
-
-    // 2. Inyección de respaldo en el formulario si la página ya contiene un input de búsqueda
-    _webViewController?.evaluateJavascript(
-      source: '''
-      (function() {
-        const queryText = \${jsonEncode(query)};
-        const inputs = document.querySelectorAll('input[name="buscar"], input[type="search"], #search-input, .input-search, .search-box input');
-        for (let inp of inputs) {
-          inp.value = queryText;
-          const form = inp.closest('form');
-          if (form) {
-            form.submit();
-            return;
-          }
-        }
-      })();
-      ''',
-    );
+  /// Cargar la pantalla de inicio con los anime en emisión
+  void _openHomeEmision() {
+    _loadUrlInWebView(_initialUrl);
   }
 
   void _loadUrlInWebView(String url) {
@@ -1300,22 +1270,6 @@ class _HomeScreenState extends State<HomeScreen> {
     }
 
     final key = event.logicalKey;
-
-    if (_isSearchOpen && _searchFocusNode.hasFocus) {
-      if (key == LogicalKeyboardKey.escape) {
-        setState(() {
-          _isSearchOpen = false;
-        });
-        _searchFocusNode.unfocus();
-        _tvFocusNode.requestFocus();
-        return KeyEventResult.handled;
-      }
-      if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter) {
-        _executeSearch();
-        return KeyEventResult.handled;
-      }
-      return KeyEventResult.ignored;
-    }
 
     // Navegación vertical fluida en TV
     if (key == LogicalKeyboardKey.arrowUp) {
@@ -1376,15 +1330,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _handleBackNavigation(bool didPop, [dynamic result]) async {
     if (didPop) return;
-
-    if (_isSearchOpen) {
-      setState(() {
-        _isSearchOpen = false;
-      });
-      _searchFocusNode.unfocus();
-      _tvFocusNode.requestFocus();
-      return;
-    }
 
     if (_webViewController != null) {
       final canGoBack = await _webViewController!.canGoBack();
@@ -1648,13 +1593,16 @@ class _HomeScreenState extends State<HomeScreen> {
           bottom: BorderSide(color: Color(0xFF1E2230), width: 1),
         ),
       ),
-      child: _isSearchOpen ? _buildSearchBar() : _buildStandardBar(),
+      child: _buildStandardBar(),
     );
   }
 
   Widget _buildStandardBar() {
+    final bool isDirectorioActive = _currentUrl.contains('/directorio');
+
     return Row(
       children: [
+        // Logotipo MIRAI PLAY
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
           decoration: BoxDecoration(
@@ -1685,6 +1633,7 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
         const SizedBox(width: 8),
 
+        // Contador de Anuncios y Pop-Ups Bloqueados
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
           decoration: BoxDecoration(
@@ -1698,7 +1647,7 @@ class _HomeScreenState extends State<HomeScreen> {
               const Icon(Icons.shield_rounded, color: Color(0xFF00F0FF), size: 12),
               const SizedBox(width: 3),
               Text(
-                '$_blockedAdsCount',
+                '\$_blockedAdsCount',
                 style: const TextStyle(
                   color: Color(0xFF00F0FF),
                   fontSize: 10,
@@ -1708,22 +1657,97 @@ class _HomeScreenState extends State<HomeScreen> {
             ],
           ),
         ),
+        const SizedBox(width: 8),
+
+        // Botón Sección: EN EMISIÓN (Home)
+        InkWell(
+          onTap: _openHomeEmision,
+          borderRadius: BorderRadius.circular(10),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: !isDirectorioActive ? const Color(0xFF381219) : const Color(0xFF1E2230),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(
+                color: !isDirectorioActive
+                    ? const Color(0xFFFF3366).withOpacity(0.6)
+                    : Colors.white24,
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.fiber_manual_record,
+                  color: !isDirectorioActive ? const Color(0xFFFF3366) : Colors.white38,
+                  size: 8,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  'EN EMISIÓN',
+                  style: TextStyle(
+                    color: !isDirectorioActive ? const Color(0xFFFF8099) : Colors.white60,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+
+        const SizedBox(width: 8),
+
+        // 🌟 BOTÓN DESTACADO: DIRECTORIO COMPLETO Y BUSCADOR WEB OFICIAL DE JKANIME 🌟
+        InkWell(
+          onTap: _openDirectorio,
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              gradient: isDirectorioActive
+                  ? const LinearGradient(colors: [Color(0xFF00F0FF), Color(0xFF0072FF)])
+                  : const LinearGradient(colors: [Color(0xFF162A35), Color(0xFF141F2B)]),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: const Color(0xFF00F0FF),
+                width: 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF00F0FF).withOpacity(isDirectorioActive ? 0.5 : 0.25),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.explore_rounded,
+                  color: isDirectorioActive ? const Color(0xFF0D0E12) : const Color(0xFF00F0FF),
+                  size: 16,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'DIRECTORIO',
+                  style: TextStyle(
+                    color: isDirectorioActive ? const Color(0xFF0D0E12) : const Color(0xFF00F0FF),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 11,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
 
         const Spacer(),
 
-        // 1. Buscador Integrado
-        IconButton(
-          tooltip: 'Buscar anime',
-          icon: const Icon(Icons.search_rounded, color: Colors.white70, size: 22),
-          onPressed: () {
-            setState(() {
-              _isSearchOpen = true;
-            });
-            _searchFocusNode.requestFocus();
-          },
-        ),
-
-        // 2. Guardar / Quitar Favorito Rápido
+        // 1. Guardar / Quitar Favorito Rápido
         IconButton(
           tooltip: _isCurrentUrlFavorite
               ? 'Quitar de Favoritos'
@@ -1736,7 +1760,7 @@ class _HomeScreenState extends State<HomeScreen> {
           onPressed: _toggleQuickFavorite,
         ),
 
-        // 3. Ver Lista de Favoritos
+        // 2. Ver Lista de Favoritos
         IconButton(
           tooltip: 'Ver lista de Favoritos',
           icon: Stack(
@@ -1761,16 +1785,14 @@ class _HomeScreenState extends State<HomeScreen> {
           onPressed: _openFavoritesSheet,
         ),
 
-        // 4. Inicio
+        // 3. Inicio (Emisión)
         IconButton(
-          tooltip: 'Inicio (JKAnime)',
+          tooltip: 'Ir a Inicio (Animés en Emisión)',
           icon: const Icon(Icons.home_rounded, color: Colors.white70, size: 21),
-          onPressed: () {
-            _loadUrlInWebView(_initialUrl);
-          },
+          onPressed: _openHomeEmision,
         ),
 
-        // 5. Recargar
+        // 4. Recargar
         IconButton(
           tooltip: 'Recargar página',
           icon: const Icon(Icons.refresh_rounded, color: Colors.white70, size: 21),
@@ -1779,77 +1801,15 @@ class _HomeScreenState extends State<HomeScreen> {
           },
         ),
 
-        // 6. Salir
+        // 5. Salir
         IconButton(
-          tooltip: 'Salir',
+          tooltip: 'Salir de la aplicación',
           icon: const Icon(
             Icons.power_settings_new_rounded,
             color: Color(0xFFFF5252),
             size: 21,
           ),
           onPressed: () => _handleBackNavigation(false),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSearchBar() {
-    return Row(
-      children: [
-        const Icon(Icons.search_rounded, color: Color(0xFF00F0FF), size: 20),
-        const SizedBox(width: 8),
-        Expanded(
-          child: TextField(
-            controller: _searchController,
-            focusNode: _searchFocusNode,
-            autofocus: true,
-            style: const TextStyle(color: Colors.white, fontSize: 13),
-            textInputAction: TextInputAction.search,
-            onSubmitted: (_) => _executeSearch(),
-            decoration: InputDecoration(
-              hintText: 'Escribe el nombre del anime...',
-              hintStyle: const TextStyle(color: Colors.white38, fontSize: 13),
-              border: InputBorder.none,
-              contentPadding: const EdgeInsets.symmetric(vertical: 10),
-              suffixIcon: _searchController.text.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Icons.clear_rounded, color: Colors.white38, size: 18),
-                      onPressed: () {
-                        _searchController.clear();
-                        setState(() {});
-                      },
-                    )
-                  : null,
-            ),
-            onChanged: (val) {
-              setState(() {});
-            },
-          ),
-        ),
-        ElevatedButton(
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF00F0FF),
-            foregroundColor: const Color(0xFF0D0E12),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-          ),
-          onPressed: _executeSearch,
-          child: const Text(
-            'BUSCAR',
-            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11),
-          ),
-        ),
-        const SizedBox(width: 4),
-        IconButton(
-          tooltip: 'Cerrar buscador',
-          icon: const Icon(Icons.close_rounded, color: Colors.white70, size: 20),
-          onPressed: () {
-            setState(() {
-              _isSearchOpen = false;
-            });
-            _searchFocusNode.unfocus();
-            _tvFocusNode.requestFocus();
-          },
         ),
       ],
     );
@@ -2236,6 +2196,7 @@ jobs:
   build:
     name: Compilar MiraiPlay Release APK
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Clonar el Repositorio
@@ -2255,9 +2216,6 @@ jobs:
 
       - name: Desactivar analíticas de Flutter
         run: flutter config --no-analytics
-
-      - name: Aceptar Licencias de Android SDK
-        run: printf 'y\\ny\\ny\\ny\\ny\\ny\\ny\\n' | flutter doctor --android-licenses || true
 
       - name: Generar Debug Keystore para firmado de Release
         run: |

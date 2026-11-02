@@ -11,6 +11,7 @@ jobs:
   build:
     name: Compilar MiraiPlay Release APK
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Clonar el Repositorio
@@ -30,9 +31,6 @@ jobs:
 
       - name: Desactivar analíticas de Flutter
         run: flutter config --no-analytics
-
-      - name: Aceptar Licencias de Android SDK
-        run: printf 'y\ny\ny\ny\ny\ny\ny\n' | flutter doctor --android-licenses || true
 
       - name: Generar Debug Keystore para firmado de Release
         run: |

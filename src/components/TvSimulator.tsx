@@ -242,10 +242,13 @@ export const TvSimulator: React.FC = () => {
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [historyStack, setHistoryStack] = useState<string[]>(['home']);
 
-  // Buscador y Favoritos interactivos
-  const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [activeSearchFilter, setActiveSearchFilter] = useState<string>('');
+  // Sección actual: 'emision' (Inicio) o 'directorio' (Directorio oficial con buscador web)
+  const [currentSection, setCurrentSection] = useState<'emision' | 'directorio'>('emision');
+  const [directorySearch, setDirectorySearch] = useState<string>('');
+  const [selectedGenre, setSelectedGenre] = useState<string>('Todos');
+  const [selectedLetter, setSelectedLetter] = useState<string>('TODOS');
+
+  // Favoritos interactivos
   const [activeCategoryTab, setActiveCategoryTab] = useState<'airing' | 'today' | 'favorites'>('airing');
   const [showFavoritesModal, setShowFavoritesModal] = useState<boolean>(false);
   const [favorites, setFavorites] = useState<FavoriteItem[]>([
@@ -269,30 +272,35 @@ export const TvSimulator: React.FC = () => {
     }
   ]);
 
-  const searchInputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  // Lista dinámica de Animés en Emisión filtrada por búsqueda o pestañas
+  // Lista dinámica de Animés mostrada según la sección activa y filtros
   const displayedAnimes = SAMPLE_ANIMES.filter(anime => {
-    // Si la pestaña es 'favorites', solo los que están en la lista
+    if (currentSection === 'directorio') {
+      // Filtros nativos del directorio de JKAnime
+      const matchSearch = !directorySearch.trim() || 
+        anime.title.toLowerCase().includes(directorySearch.toLowerCase()) ||
+        anime.genre.toLowerCase().includes(directorySearch.toLowerCase()) ||
+        anime.synopsis.toLowerCase().includes(directorySearch.toLowerCase());
+      
+      const matchGenre = selectedGenre === 'Todos' || anime.genre.toLowerCase().includes(selectedGenre.toLowerCase());
+      
+      const matchLetter = selectedLetter === 'TODOS' || 
+        (selectedLetter === '#' && !isNaN(Number(anime.title[0]))) ||
+        anime.title.toUpperCase().startsWith(selectedLetter);
+
+      return matchSearch && matchGenre && matchLetter;
+    }
+
+    // Modo Emisión
     if (activeCategoryTab === 'favorites') {
       return favorites.some(f => f.id === anime.id);
     }
-    // Si la pestaña es 'today', animes estrenados hoy o recientemente
     if (activeCategoryTab === 'today') {
       const isToday = anime.timeAgo.toLowerCase().includes('hoy') || anime.timeAgo.toLowerCase().includes('reciente') || anime.timeAgo.toLowerCase().includes('ayer');
       if (!isToday) return false;
     }
-    // Si hay filtro de búsqueda activo
-    const query = (activeSearchFilter || searchQuery).trim().toLowerCase();
-    if (!query) return true;
-    return (
-      anime.title.toLowerCase().includes(query) ||
-      anime.genre.toLowerCase().includes(query) ||
-      anime.synopsis.toLowerCase().includes(query) ||
-      anime.broadcastSchedule.toLowerCase().includes(query) ||
-      anime.server.toLowerCase().includes(query)
-    );
+    return true;
   });
 
   const currentAnimeId = selectedAnime ? selectedAnime.id : displayedAnimes[focusedIndex]?.id;
@@ -322,7 +330,7 @@ export const TvSimulator: React.FC = () => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement)?.tagName)) {
         if (e.key === 'Escape') {
-          setIsSearchOpen(false);
+          (e.target as HTMLElement)?.blur();
         }
         return;
       }
@@ -352,7 +360,7 @@ export const TvSimulator: React.FC = () => {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [focusedIndex, isPlayingVideo, historyStack, showExitDialog, isSearchOpen, showFavoritesModal, displayedAnimes]);
+  }, [focusedIndex, isPlayingVideo, historyStack, showExitDialog, showFavoritesModal, displayedAnimes, currentSection]);
 
   const handleSelectCurrent = () => {
     if (showExitDialog) {
@@ -374,10 +382,6 @@ export const TvSimulator: React.FC = () => {
   };
 
   const handleBackNavigation = () => {
-    if (isSearchOpen) {
-      setIsSearchOpen(false);
-      return;
-    }
     if (showFavoritesModal) {
       setShowFavoritesModal(false);
       return;
@@ -390,6 +394,10 @@ export const TvSimulator: React.FC = () => {
       setIsPlayingVideo(false);
       setSelectedAnime(null);
       setHistoryStack(prev => (prev.length > 1 ? prev.slice(0, -1) : ['home']));
+      return;
+    }
+    if (currentSection === 'directorio') {
+      setCurrentSection('emision');
       return;
     }
     if (historyStack.length > 1) {
@@ -412,12 +420,22 @@ export const TvSimulator: React.FC = () => {
     setSelectedAnime(null);
     setShowExitDialog(false);
     setShowFavoritesModal(false);
-    setIsSearchOpen(false);
-    setActiveSearchFilter('');
-    setSearchQuery('');
+    setCurrentSection('emision');
     setActiveCategoryTab('airing');
     setHistoryStack(['home']);
     setFocusedIndex(0);
+    showToast('Inicio • Animés en Emisión');
+  };
+
+  const handleDirectorio = () => {
+    setIsPlayingVideo(false);
+    setSelectedAnime(null);
+    setShowExitDialog(false);
+    setShowFavoritesModal(false);
+    setCurrentSection('directorio');
+    setHistoryStack(prev => [...prev, 'directorio']);
+    setFocusedIndex(0);
+    showToast('Directorio Oficial • jkanime.net/directorio/');
   };
 
   // Toggle Favorito para cualquier anime puntual
@@ -442,29 +460,6 @@ export const TvSimulator: React.FC = () => {
     const current = selectedAnime || displayedAnimes[focusedIndex] || SAMPLE_ANIMES[0];
     if (!current) return;
     handleToggleSpecificFavorite(current);
-  };
-
-  // Ejecutar Búsqueda y aplicar filtro
-  const handleExecuteSearch = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    const query = searchQuery.trim();
-    if (!query) {
-      setActiveSearchFilter('');
-      return;
-    }
-    setActiveSearchFilter(query);
-    setIsSearchOpen(false);
-    setFocusedIndex(0);
-    showToast(`Búsqueda: "${query}" (${SAMPLE_ANIMES.filter(a => a.title.toLowerCase().includes(query.toLowerCase())).length} resultados)`);
-    setHistoryStack(prev => [...prev, `search-${query}`]);
-  };
-
-  // Limpiar filtro de búsqueda
-  const handleClearSearch = () => {
-    setActiveSearchFilter('');
-    setSearchQuery('');
-    setFocusedIndex(0);
-    showToast('Filtro de búsqueda restablecido');
   };
 
   return (
@@ -530,146 +525,104 @@ export const TvSimulator: React.FC = () => {
             {/* Screen Glass effect */}
             <div className="absolute inset-0 bg-gradient-to-tr from-transparent via-cyan-500/[0.02] to-white/[0.04] pointer-events-none z-20" />
 
-            {/* Top Bar - With Search Bar and Quick Favorite Button */}
+            {/* Top Bar - Con Botón Destacado de Directorio y Favoritos */}
             <div className="h-14 bg-[#0D0E12] border-b border-[#1E2230] px-3 flex items-center justify-between z-30 relative select-none">
-              {isSearchOpen ? (
-                /* Search Field View - Conexión directa a jkanime.net/buscar/ */
-                <form onSubmit={handleExecuteSearch} className="flex-1 flex items-center gap-2">
-                  <Search className="w-4 h-4 text-cyan-400 flex-shrink-0" />
-                  <div className="flex-1 flex flex-col justify-center overflow-hidden">
-                    <input
-                      ref={searchInputRef}
-                      type="text"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Escribe el nombre del anime..."
-                      autoFocus
-                      className="w-full bg-transparent text-xs text-white placeholder-slate-500 focus:outline-hidden"
-                    />
-                    <span className="text-[9px] text-cyan-400/90 font-mono truncate">
-                      Buscando en: https://jkanime.net/buscar/{encodeURIComponent(searchQuery || '...')}/
-                    </span>
-                  </div>
-                  <button
-                    type="submit"
-                    className="px-2.5 py-1 bg-cyan-400 text-[#0D0E12] text-[10px] font-black rounded-lg hover:bg-cyan-300 transition whitespace-nowrap"
-                  >
-                    BUSCAR EN JKANIME
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      showToast('Conectando con el buscador de la web jkanime.net...');
-                      setIsSearchOpen(false);
-                      setHistoryStack(prev => [...prev, 'native-search']);
-                    }}
-                    title="Abrir buscador nativo en la página jkanime.net"
-                    className="p-1.5 rounded-lg text-cyan-300 hover:text-white hover:bg-slate-800 transition flex items-center gap-1"
-                  >
-                    <Globe className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsSearchOpen(false)}
-                    className="p-1 text-slate-400 hover:text-white"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </form>
-              ) : (
-                /* Standard Top Bar View */
-                <>
-                  <div className="flex items-center gap-2">
-                    <div className="px-2 py-0.5 rounded bg-gradient-to-r from-rose-500 via-cyan-400 to-blue-600 text-[#0D0E12] text-[11px] font-black tracking-widest">
-                      MIRAI
-                    </div>
-                    <span className="text-white font-bold text-sm tracking-wider">PLAY</span>
-                    
-                    {/* Live Broadcast badge */}
-                    <div className="ml-2 hidden sm:flex items-center gap-1.5 bg-rose-950/40 border border-rose-500/40 px-2 py-0.5 rounded-full">
-                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
-                      <span className="text-[10px] font-bold text-rose-300">
-                        EN EMISIÓN
-                      </span>
-                    </div>
+              <div className="flex items-center gap-2">
+                <div className="px-2 py-0.5 rounded bg-gradient-to-r from-rose-500 via-cyan-400 to-blue-600 text-[#0D0E12] text-[11px] font-black tracking-widest">
+                  MIRAI
+                </div>
+                <span className="text-white font-bold text-sm tracking-wider">PLAY</span>
 
-                    {/* Shield badge */}
-                    <div className="ml-1 hidden sm:flex items-center gap-1.5 bg-[#14272D] border border-cyan-500/40 px-2 py-0.5 rounded-full">
-                      <ShieldCheck className="w-3.5 h-3.5 text-cyan-400" />
-                      <span className="text-[10px] font-bold text-cyan-400">
-                        {blockedAdsCount}
-                      </span>
-                    </div>
-                  </div>
+                {/* Shield badge */}
+                <div className="ml-1 hidden sm:flex items-center gap-1.5 bg-[#14272D] border border-cyan-500/40 px-2 py-0.5 rounded-full">
+                  <ShieldCheck className="w-3.5 h-3.5 text-cyan-400" />
+                  <span className="text-[10px] font-bold text-cyan-400">
+                    {blockedAdsCount}
+                  </span>
+                </div>
 
-                  {/* Actions: Search, Favorite, List, Home, Reload, Exit */}
-                  <div className="flex items-center gap-1">
-                    {/* 1. Buscador */}
-                    <button
-                      onClick={() => {
-                        setIsSearchOpen(true);
-                        setTimeout(() => searchInputRef.current?.focus(), 50);
-                      }}
-                      title="Buscar Anime en Emisión"
-                      className="p-1.5 rounded-lg text-slate-300 hover:text-cyan-400 hover:bg-slate-800 transition"
-                    >
-                      <Search className="w-4 h-4" />
-                    </button>
+                {/* Botón Sección: EN EMISIÓN */}
+                <button
+                  onClick={handleHome}
+                  className={`ml-1 px-2.5 py-1 rounded-lg text-xs font-bold transition flex items-center gap-1.5 border ${
+                    currentSection === 'emision' && !isPlayingVideo
+                      ? 'bg-rose-950/60 border-rose-500/60 text-rose-300 shadow-sm shadow-rose-500/30'
+                      : 'bg-slate-900/60 border-slate-800 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  <span className={`w-1.5 h-1.5 rounded-full ${currentSection === 'emision' && !isPlayingVideo ? 'bg-rose-500 animate-pulse' : 'bg-slate-500'}`} />
+                  <span className="text-[10px] font-black">EN EMISIÓN</span>
+                </button>
 
-                    {/* 2. Guardar / Quitar Favorito Rápido */}
-                    <button
-                      onClick={handleToggleFavorite}
-                      title={isCurrentFavorite ? 'Quitar de Favoritos' : 'Guardar en Favoritos (Rápido)'}
-                      className={`p-1.5 rounded-lg transition ${
-                        isCurrentFavorite 
-                          ? 'text-cyan-400 bg-cyan-950/40' 
-                          : 'text-slate-400 hover:text-cyan-400 hover:bg-slate-800'
-                      }`}
-                    >
-                      <Star className={`w-4 h-4 ${isCurrentFavorite ? 'fill-current' : ''}`} />
-                    </button>
+                {/* 🌟 BOTÓN DESTACADO: DIRECTORIO OFICIAL JKANIME 🌟 */}
+                <button
+                  onClick={handleDirectorio}
+                  className={`px-3 py-1 rounded-lg text-xs font-extrabold transition flex items-center gap-1.5 border ${
+                    currentSection === 'directorio' && !isPlayingVideo
+                      ? 'bg-gradient-to-r from-cyan-400 to-blue-500 text-[#0D0E12] border-cyan-300 shadow-md shadow-cyan-400/40 font-black'
+                      : 'bg-[#162A35] text-cyan-300 border-cyan-500/50 hover:bg-cyan-500/20'
+                  }`}
+                  title="Directorio completo de jkanime.net con buscador y filtros nativos"
+                >
+                  <Globe className="w-3.5 h-3.5" />
+                  <span className="text-[11px] tracking-wide">DIRECTORIO</span>
+                </button>
+              </div>
 
-                    {/* 3. Ver Lista de Favoritos */}
-                    <button
-                      onClick={() => setShowFavoritesModal(true)}
-                      title="Ver lista de favoritos"
-                      className="p-1.5 rounded-lg text-slate-300 hover:text-cyan-400 hover:bg-slate-800 transition relative"
-                    >
-                      <Bookmark className="w-4 h-4" />
-                      {favorites.length > 0 && (
-                        <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-cyan-400" />
-                      )}
-                    </button>
+              {/* Actions: Favorite, List, Home, Reload, Exit */}
+              <div className="flex items-center gap-1">
+                {/* 1. Guardar / Quitar Favorito Rápido */}
+                <button
+                  onClick={handleToggleFavorite}
+                  title={isCurrentFavorite ? 'Quitar de Favoritos' : 'Guardar en Favoritos (Rápido)'}
+                  className={`p-1.5 rounded-lg transition ${
+                    isCurrentFavorite 
+                      ? 'text-cyan-400 bg-cyan-950/40' 
+                      : 'text-slate-400 hover:text-cyan-400 hover:bg-slate-800'
+                  }`}
+                >
+                  <Star className={`w-4 h-4 ${isCurrentFavorite ? 'fill-current' : ''}`} />
+                </button>
 
-                    {/* 4. Inicio */}
-                    <button
-                      onClick={handleHome}
-                      title="Inicio (Animés en Emisión)"
-                      className="p-1.5 rounded-lg text-slate-300 hover:text-cyan-400 hover:bg-slate-800 transition"
-                    >
-                      <Home className="w-4 h-4" />
-                    </button>
+                {/* 2. Ver Lista de Favoritos */}
+                <button
+                  onClick={() => setShowFavoritesModal(true)}
+                  title="Ver lista de favoritos"
+                  className="p-1.5 rounded-lg text-slate-300 hover:text-cyan-400 hover:bg-slate-800 transition relative"
+                >
+                  <Bookmark className="w-4 h-4" />
+                  {favorites.length > 0 && (
+                    <span className="absolute top-1 right-1 w-2 h-2 rounded-full bg-cyan-400" />
+                  )}
+                </button>
 
-                    {/* 5. Recargar */}
-                    <button
-                      onClick={handleReload}
-                      title="Recargar"
-                      className="p-1.5 rounded-lg text-slate-300 hover:text-cyan-400 hover:bg-slate-800 transition"
-                    >
-                      <RotateCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-cyan-400' : ''}`} />
-                    </button>
+                {/* 3. Inicio */}
+                <button
+                  onClick={handleHome}
+                  title="Inicio (Animés en Emisión)"
+                  className="p-1.5 rounded-lg text-slate-300 hover:text-cyan-400 hover:bg-slate-800 transition"
+                >
+                  <Home className="w-4 h-4" />
+                </button>
 
-                    {/* 6. Salir */}
-                    <button
-                      onClick={handleBackNavigation}
-                      title="Volver / Salir"
-                      className="p-1.5 rounded-lg text-rose-400 hover:text-rose-300 hover:bg-rose-950/40 transition"
-                    >
-                      <Power className="w-4 h-4" />
-                    </button>
-                  </div>
-                </>
-              )}
+                {/* 4. Recargar */}
+                <button
+                  onClick={handleReload}
+                  title="Recargar página"
+                  className="p-1.5 rounded-lg text-slate-300 hover:text-cyan-400 hover:bg-slate-800 transition"
+                >
+                  <RotateCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin text-cyan-400' : ''}`} />
+                </button>
+
+                {/* 5. Salir */}
+                <button
+                  onClick={handleBackNavigation}
+                  title="Volver / Salir"
+                  className="p-1.5 rounded-lg text-rose-400 hover:text-rose-300 hover:bg-rose-950/40 transition"
+                >
+                  <Power className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
             {/* SnackBar Floating Toast Notification */}
@@ -758,99 +711,176 @@ export const TvSimulator: React.FC = () => {
                   </div>
                 </div>
               ) : (
-                /* Home Catalog Screen - Animés en Emisión */
+                /* Home Catalog Screen - Animés en Emisión o Directorio Oficial */
                 <div className="flex flex-col gap-4">
-                  {/* Hero banner for Airing Animes */}
-                  <div className="relative rounded-2xl overflow-hidden border border-rose-500/30 bg-gradient-to-r from-rose-950/40 via-[#141721] to-[#0D0E12] p-4 flex flex-col justify-end min-h-[135px]">
-                    <div className="flex items-center gap-2 mb-1.5">
-                      <div className="flex items-center gap-1.5 bg-rose-500/20 border border-rose-500/40 px-2.5 py-0.5 rounded-full">
-                        <div className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
-                        <span className="text-[10px] font-black text-rose-400 uppercase tracking-wider">
-                          Transmisión Simulcast • Temporada Actual
+                  {currentSection === 'directorio' ? (
+                    /* Banner de Directorio Oficial de JKAnime */
+                    <>
+                      <div className="relative rounded-2xl overflow-hidden border border-cyan-500/40 bg-gradient-to-r from-[#102430] via-[#141721] to-[#0D0E12] p-4 flex flex-col justify-end min-h-[125px]">
+                        <div className="flex items-center gap-2 mb-1.5">
+                          <div className="flex items-center gap-1.5 bg-cyan-500/20 border border-cyan-500/40 px-2.5 py-0.5 rounded-full">
+                            <Globe className="w-3.5 h-3.5 text-cyan-400" />
+                            <span className="text-[10px] font-black text-cyan-300 uppercase tracking-wider">
+                              https://jkanime.net/directorio/
+                            </span>
+                          </div>
+                          <span className="text-[10px] text-slate-400 font-mono hidden sm:inline">
+                            Directorio y Buscador Nativo Web
+                          </span>
+                        </div>
+                        <h1 className="text-lg md:text-xl font-black text-white leading-tight">
+                          Directorio Completo de Animés
+                        </h1>
+                        <p className="text-xs text-slate-300 mt-1 max-w-xl">
+                          Navega por todo el catálogo general de JKAnime. Utiliza el buscador y los filtros web de géneros y letras sin ventanas emergentes de publicidad.
+                        </p>
+                      </div>
+
+                      {/* Buscador Nativo del Directorio de la Web */}
+                      <div className="bg-[#141721] border border-cyan-500/30 rounded-xl p-3 flex flex-col gap-2.5">
+                        <div className="flex items-center gap-2 px-1">
+                          <Search className="w-4 h-4 text-cyan-400 flex-shrink-0" />
+                          <input
+                            type="text"
+                            value={directorySearch}
+                            onChange={(e) => {
+                              setDirectorySearch(e.target.value);
+                              setFocusedIndex(0);
+                            }}
+                            placeholder="Buscador nativo de la web JKAnime (escribe cualquier anime o título)..."
+                            className="w-full bg-transparent text-xs text-white placeholder-slate-500 focus:outline-hidden"
+                          />
+                          {directorySearch && (
+                            <button
+                              onClick={() => {
+                                setDirectorySearch('');
+                                setFocusedIndex(0);
+                              }}
+                              className="text-slate-400 hover:text-white p-1"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Filtros de Géneros Nativos de JKAnime */}
+                        <div className="flex flex-wrap gap-1.5 pt-1.5 border-t border-slate-800">
+                          {['Todos', 'Acción', 'Aventura', 'Comedia', 'Fantasía', 'Isekai', 'Shonen', 'Sobrenatural'].map((genre) => (
+                            <button
+                              key={genre}
+                              onClick={() => {
+                                setSelectedGenre(genre);
+                                setFocusedIndex(0);
+                              }}
+                              className={`text-[10px] px-2.5 py-0.5 rounded-md font-semibold transition ${
+                                selectedGenre === genre
+                                  ? 'bg-cyan-400 text-[#0D0E12] font-black shadow-sm shadow-cyan-400/30'
+                                  : 'bg-slate-800/80 text-slate-300 hover:text-white'
+                              }`}
+                            >
+                              {genre}
+                            </button>
+                          ))}
+                        </div>
+
+                        {/* Filtro Alfabeto */}
+                        <div className="flex flex-wrap gap-1 pt-1.5 border-t border-slate-800/60 overflow-x-auto text-[9px] font-mono">
+                          {['TODOS', '#', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'R', 'S', 'T', 'U', 'V', 'W', 'Z'].map((letter) => (
+                            <button
+                              key={letter}
+                              onClick={() => {
+                                setSelectedLetter(letter);
+                                setFocusedIndex(0);
+                              }}
+                              className={`px-1.5 py-0.5 rounded transition ${
+                                selectedLetter === letter
+                                  ? 'bg-cyan-500 text-[#0D0E12] font-black'
+                                  : 'text-slate-400 hover:text-white'
+                              }`}
+                            >
+                              {letter}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    /* Hero banner for Airing Animes */
+                    <>
+                      <div className="relative rounded-2xl overflow-hidden border border-rose-500/30 bg-gradient-to-r from-rose-950/40 via-[#141721] to-[#0D0E12] p-4 flex flex-col justify-end min-h-[135px]">
+                        <div className="flex items-center gap-2 mb-1.5">
+                          <div className="flex items-center gap-1.5 bg-rose-500/20 border border-rose-500/40 px-2.5 py-0.5 rounded-full">
+                            <div className="w-2 h-2 rounded-full bg-rose-500 animate-pulse" />
+                            <span className="text-[10px] font-black text-rose-400 uppercase tracking-wider">
+                              Transmisión Simulcast • Temporada Actual
+                            </span>
+                          </div>
+                          <span className="text-[10px] text-slate-400 font-mono hidden sm:inline">
+                            Episodios recién subidos a jkanime.net
+                          </span>
+                        </div>
+                        <h1 className="text-lg md:text-xl font-black text-white leading-tight">
+                          Cartelera de Animés en Emisión
+                        </h1>
+                        <p className="text-xs text-slate-300 line-clamp-2 mt-1 max-w-xl">
+                          Explora y reproduce los últimos capítulos estrenados esta semana en emisión simultánea. Selecciona con el D-Pad o toca para reproducir directamente.
+                        </p>
+                      </div>
+
+                      {/* Filter tabs: Todos en Emisión, Estrenos de Hoy, Mis Favoritos */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={() => {
+                              setActiveCategoryTab('airing');
+                              setFocusedIndex(0);
+                            }}
+                            className={`text-xs px-3 py-1 rounded-lg font-bold transition flex items-center gap-1.5 ${
+                              activeCategoryTab === 'airing'
+                                ? 'bg-rose-500 text-white shadow-sm shadow-rose-500/30'
+                                : 'bg-[#141721] text-slate-400 hover:text-white border border-slate-800'
+                            }`}
+                          >
+                            <span className="w-2 h-2 rounded-full bg-rose-400 animate-ping" />
+                            <span>En Emisión ({SAMPLE_ANIMES.length})</span>
+                          </button>
+
+                          <button
+                            onClick={() => {
+                              setActiveCategoryTab('today');
+                              setFocusedIndex(0);
+                            }}
+                            className={`text-xs px-3 py-1 rounded-lg font-bold transition flex items-center gap-1.5 ${
+                              activeCategoryTab === 'today'
+                                ? 'bg-cyan-500 text-[#0D0E12] shadow-sm shadow-cyan-500/30'
+                                : 'bg-[#141721] text-slate-400 hover:text-white border border-slate-800'
+                            }`}
+                          >
+                            <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
+                            <span>Estrenos de Hoy</span>
+                          </button>
+
+                          <button
+                            onClick={() => {
+                              setActiveCategoryTab('favorites');
+                              setFocusedIndex(0);
+                            }}
+                            className={`text-xs px-3 py-1 rounded-lg font-bold transition flex items-center gap-1.5 ${
+                              activeCategoryTab === 'favorites'
+                                ? 'bg-cyan-500 text-[#0D0E12] shadow-sm shadow-cyan-500/30'
+                                : 'bg-[#141721] text-slate-400 hover:text-white border border-slate-800'
+                            }`}
+                          >
+                            <Star className="w-3.5 h-3.5 fill-current" />
+                            <span>Favoritos ({favorites.length})</span>
+                          </button>
+                        </div>
+
+                        <span className="text-[10px] text-slate-500 font-mono hidden sm:inline">
+                          D-Pad o Clic para reproducir
                         </span>
                       </div>
-                      <span className="text-[10px] text-slate-400 font-mono hidden sm:inline">
-                        Episodios recién subidos a jkanime.net
-                      </span>
-                    </div>
-                    <h1 className="text-lg md:text-xl font-black text-white leading-tight">
-                      Cartelera de Animés en Emisión
-                    </h1>
-                    <p className="text-xs text-slate-300 line-clamp-2 mt-1 max-w-xl">
-                      Explora y reproduce los últimos capítulos estrenados esta semana en emisión simultánea. Selecciona con el D-Pad o toca para reproducir directamente.
-                    </p>
-                  </div>
-
-                  {/* Filter tabs: Todos en Emisión, Estrenos de Hoy, Mis Favoritos */}
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => {
-                          setActiveCategoryTab('airing');
-                          setFocusedIndex(0);
-                        }}
-                        className={`text-xs px-3 py-1 rounded-lg font-bold transition flex items-center gap-1.5 ${
-                          activeCategoryTab === 'airing'
-                            ? 'bg-rose-500 text-white shadow-sm shadow-rose-500/30'
-                            : 'bg-[#141721] text-slate-400 hover:text-white border border-slate-800'
-                        }`}
-                      >
-                        <span className="w-2 h-2 rounded-full bg-rose-400 animate-ping" />
-                        <span>En Emisión ({SAMPLE_ANIMES.length})</span>
-                      </button>
-
-                      <button
-                        onClick={() => {
-                          setActiveCategoryTab('today');
-                          setFocusedIndex(0);
-                        }}
-                        className={`text-xs px-3 py-1 rounded-lg font-bold transition flex items-center gap-1.5 ${
-                          activeCategoryTab === 'today'
-                            ? 'bg-cyan-500 text-[#0D0E12] shadow-sm shadow-cyan-500/30'
-                            : 'bg-[#141721] text-slate-400 hover:text-white border border-slate-800'
-                        }`}
-                      >
-                        <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
-                        <span>Estrenos de Hoy</span>
-                      </button>
-
-                      <button
-                        onClick={() => {
-                          setActiveCategoryTab('favorites');
-                          setFocusedIndex(0);
-                        }}
-                        className={`text-xs px-3 py-1 rounded-lg font-bold transition flex items-center gap-1.5 ${
-                          activeCategoryTab === 'favorites'
-                            ? 'bg-cyan-500 text-[#0D0E12] shadow-sm shadow-cyan-500/30'
-                            : 'bg-[#141721] text-slate-400 hover:text-white border border-slate-800'
-                        }`}
-                      >
-                        <Star className="w-3.5 h-3.5 fill-current" />
-                        <span>Favoritos ({favorites.length})</span>
-                      </button>
-                    </div>
-
-                    <span className="text-[10px] text-slate-500 font-mono hidden sm:inline">
-                      D-Pad o Clic para reproducir
-                    </span>
-                  </div>
-
-                  {/* Banner de filtro de búsqueda activo */}
-                  {activeSearchFilter && (
-                    <div className="bg-[#14232C] border border-cyan-500/40 rounded-xl px-3 py-2 flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 text-xs text-cyan-300">
-                        <Search className="w-3.5 h-3.5" />
-                        <span>
-                          Filtro activo: <strong className="text-white">"{activeSearchFilter}"</strong> ({displayedAnimes.length} animes en emisión)
-                        </span>
-                      </div>
-                      <button
-                        onClick={handleClearSearch}
-                        className="text-[11px] bg-cyan-500/20 hover:bg-cyan-500 hover:text-[#0D0E12] text-cyan-300 px-2.5 py-0.5 rounded-md font-semibold transition"
-                      >
-                        Limpiar filtro
-                      </button>
-                    </div>
+                    </>
                   )}
 
                   {displayedAnimes.length === 0 ? (
@@ -859,23 +889,31 @@ export const TvSimulator: React.FC = () => {
                         <Search className="w-6 h-6" />
                       </div>
                       <h4 className="text-sm font-bold text-white">
-                        {activeCategoryTab === 'favorites'
+                        {currentSection === 'directorio'
+                          ? `No se encontraron animes en el directorio con los filtros seleccionados`
+                          : activeCategoryTab === 'favorites'
                           ? 'No tienes series en emisión guardadas en Favoritos'
-                          : `No se encontraron animes en emisión para "${activeSearchFilter}"`}
+                          : 'No se encontraron animes en emisión'}
                       </h4>
                       <p className="text-xs text-slate-400 max-w-sm">
-                        {activeCategoryTab === 'favorites'
-                          ? 'Toca la estrella en cualquier anime en emisión para agregarlo a tu lista rápida.'
-                          : 'Prueba buscar por títulos de la temporada como "Dandadan", "Dragon Ball", "Re:Zero", "Bleach", "Blue Lock" o "Ranma".'}
+                        {currentSection === 'directorio'
+                          ? 'Prueba limpiar el texto de búsqueda o seleccionar "Todos" en géneros.'
+                          : 'Toca la estrella en cualquier anime en emisión para agregarlo a tu lista rápida.'}
                       </p>
                       <button
                         onClick={() => {
-                          setActiveCategoryTab('airing');
-                          handleClearSearch();
+                          if (currentSection === 'directorio') {
+                            setDirectorySearch('');
+                            setSelectedGenre('Todos');
+                            setSelectedLetter('TODOS');
+                          } else {
+                            setActiveCategoryTab('airing');
+                          }
+                          setFocusedIndex(0);
                         }}
-                        className="px-4 py-1.5 bg-rose-500 text-white text-xs font-bold rounded-lg hover:bg-rose-600 transition"
+                        className="px-4 py-1.5 bg-cyan-400 text-[#0D0E12] text-xs font-bold rounded-lg hover:bg-cyan-300 transition"
                       >
-                        Ver todos los animés en emisión
+                        Restablecer filtros
                       </button>
                     </div>
                   ) : (
@@ -1085,17 +1123,14 @@ export const TvSimulator: React.FC = () => {
               </span>
             </div>
 
-            {/* Quick Actions Top row: Search, Favorite, List */}
+            {/* Quick Actions Top row: Directorio, Favorite, List */}
             <div className="grid grid-cols-3 gap-2 mb-3">
               <button
-                onClick={() => {
-                  setIsSearchOpen(true);
-                  setTimeout(() => searchInputRef.current?.focus(), 50);
-                }}
+                onClick={handleDirectorio}
                 className="flex flex-col items-center justify-center gap-1 p-2 rounded-xl bg-[#0D0E12] hover:bg-cyan-950/40 text-slate-300 hover:text-cyan-400 border border-slate-800 transition"
               >
-                <Search className="w-4 h-4" />
-                <span className="text-[10px] font-bold">BUSCAR</span>
+                <Globe className="w-4 h-4 text-cyan-400" />
+                <span className="text-[10px] font-bold">DIRECTORIO</span>
               </button>
 
               <button
