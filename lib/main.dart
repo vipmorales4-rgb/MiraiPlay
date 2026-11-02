@@ -68,7 +68,7 @@ class MiraiPlayApp extends StatelessWidget {
           ),
           behavior: SnackBarBehavior.floating,
         ),
-        dialogTheme: DialogTheme(
+        dialogTheme: DialogThemeData(
           backgroundColor: const Color(0xFF141721),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
