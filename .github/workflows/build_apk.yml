@@ -111,16 +111,8 @@ jobs:
             echo "❌ FALLÓ LA COMPILACIÓN DE FLUTTER. EXTRACTO EXACTO DEL ERROR:"
             echo "================================================================="
             
-            # Extraer exactamente la causa raíz de Gradle al final del registro
-            if grep -q "What went wrong:" build_release.log; then
-              grep -A 25 "What went wrong:" build_release.log
-            elif grep -q "FAILURE: Build failed" build_release.log; then
-              grep -A 25 "FAILURE: Build failed" build_release.log
-            elif grep -q "Execution failed for task" build_release.log; then
-              grep -C 5 "Execution failed for task" build_release.log
-            else
-              grep -E "error:|e: |Exception|Caused by:" build_release.log | tail -n 25
-            fi
+            # Mostrar las ultimas 120 lineas para ver tanto el error de Dart/Flutter como la tarea de Gradle
+            tail -n 120 build_release.log
             
             echo "================================================================="
             exit 1

@@ -273,7 +273,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.between,
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       Row(
                         children: [
@@ -683,7 +683,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           }
 
                           // SI ES UN IFRAME EMBEBIDO INTERNO Y NO ES PUBLICIDAD CONOCIDA
-                          final isMainFrame = navigationAction.isForMainFrame ?? true;
+                          final isMainFrame = navigationAction.isForMainFrame;
                           if (!isMainFrame && !AdBlockEngine.isBlockedUrl(urlString)) {
                             return NavigationActionPolicy.ALLOW;
                           }
