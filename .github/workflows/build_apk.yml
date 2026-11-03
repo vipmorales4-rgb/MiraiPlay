@@ -89,7 +89,25 @@ jobs:
         run: flutter pub get
 
       - name: Compilar APK en Modo Release
-        run: flutter build apk --release --no-tree-shake-icons
+        run: |
+          set +e
+          echo "=== [Paso 1] Iniciando compilación de APK en Modo Release con Flutter CLI ==="
+          flutter build apk --release --no-tree-shake-icons --verbose > build_release.log 2>&1
+          BUILD_EXIT_CODE=$?
+
+          if [ $BUILD_EXIT_CODE -ne 0 ]; then
+            echo "================================================================="
+            echo "❌ FALLÓ LA COMPILACIÓN DE FLUTTER. DETALLE CRÍTICO DEL ERROR:"
+            echo "================================================================="
+            grep -E "FAILURE: Build failed|Exception|error:|e: |Caused by:|compileSdk|minSdk|version" build_release.log | tail -n 35
+            echo "================================================================="
+            echo "ÚLTIMAS LÍNEAS DEL REGISTRO DE CONSOLA:"
+            echo "================================================================="
+            tail -n 40 build_release.log
+            exit 1
+          fi
+
+          echo "✅ Compilación de Flutter exitosa."
 
       - name: Renombrar APK a MiraiPlay-release.apk
         run: |
