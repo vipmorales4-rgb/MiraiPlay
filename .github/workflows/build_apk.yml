@@ -11,7 +11,7 @@ jobs:
   build:
     name: Compilar MiraiPlay Release APK
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     steps:
       - name: Clonar el Repositorio
@@ -78,11 +78,9 @@ jobs:
           echo "zipStorePath=wrapper/dists" >> android/gradle/wrapper/gradle-wrapper.properties
           echo "distributionUrl=https\://services.gradle.org/distributions/gradle-8.14-all.zip" >> android/gradle/wrapper/gradle-wrapper.properties
 
-
           chmod +x android/gradlew
           echo "=== gradle-wrapper.properties configurado ==="
           cat android/gradle/wrapper/gradle-wrapper.properties
-          ls -lh "$JAR_PATH"
 
       - name: Configurar local.properties
         run: |
@@ -96,35 +94,26 @@ jobs:
           echo "flutter.versionName=1.0.0" >> android/local.properties
           cat android/local.properties
 
-      - name: Descargar Dependencias del Proyecto
+      - name: Limpiar archivos Java generados obsoletos
+        run: |
+          # Eliminar GeneratedPluginRegistrant antiguo si estuviera commiteado
+          rm -rf android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
+
+      - name: Descargar Dependencias de Flutter
         run: flutter pub get
+
+      - name: Análisis y Validación de Código Dart
+        run: flutter analyze --no-fatal-infos
 
       - name: Compilar APK en Modo Release
         run: |
-          set +e
           echo "=== Iniciando compilación de APK en Modo Release con Flutter CLI ==="
-          flutter build apk --release --no-tree-shake-icons --android-skip-build-dependency-validation --verbose > build_release.log 2>&1
-          BUILD_EXIT_CODE=$?
-
-          if [ $BUILD_EXIT_CODE -ne 0 ]; then
-            echo "================================================================="
-            echo "❌ FALLÓ LA COMPILACIÓN DE FLUTTER. EXTRACTO EXACTO DEL ERROR:"
-            echo "================================================================="
-            
-            # Mostrar las ultimas 120 lineas para ver tanto el error de Dart/Flutter como la tarea de Gradle
-            tail -n 120 build_release.log
-            
-            echo "================================================================="
-            exit 1
-          fi
-
-          echo "✅ Compilación de Flutter exitosa."
+          flutter build apk --release --no-tree-shake-icons --android-skip-build-dependency-validation
 
       - name: Renombrar APK a MiraiPlay-release.apk
         run: |
           mkdir -p build/app/outputs/flutter-apk
           
-          # Buscar el APK compilado en las rutas estándar de Flutter y Gradle
           if [ -f build/app/outputs/flutter-apk/app-release.apk ]; then
             cp -v build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/MiraiPlay-release.apk
           elif [ -f build/app/outputs/apk/release/app-release.apk ]; then

@@ -283,7 +283,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               color: const Color(0xFF14272D),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
-                                color: const Color(0xFF00F0FF).withOpacity(0.4),
+                                color: const Color(0xFF00F0FF).withValues(alpha: 0.4),
                               ),
                             ),
                             child: const Icon(
@@ -374,7 +374,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   color: const Color(0xFF0D0E12),
                                   borderRadius: BorderRadius.circular(8),
                                   border: Border.all(
-                                    color: const Color(0xFF00F0FF).withOpacity(0.3),
+                                    color: const Color(0xFF00F0FF).withValues(alpha: 0.3),
                                   ),
                                 ),
                                 child: const Icon(
@@ -508,7 +508,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final shouldExit = await showDialog<bool>(
       context: context,
-      barrierColor: Colors.black.withOpacity(0.85),
+      barrierColor: Colors.black.withValues(alpha: 0.85),
       builder: (context) => AlertDialog(
         backgroundColor: const Color(0xFF141721),
         shape: RoundedRectangleBorder(
@@ -702,7 +702,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         IgnorePointer(
                           ignoring: true,
                           child: Container(
-                            color: const Color(0xFF0D0E12).withOpacity(0.65),
+                            color: const Color(0xFF0D0E12).withValues(alpha: 0.65),
                             child: const Center(
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
@@ -789,7 +789,7 @@ class _HomeScreenState extends State<HomeScreen> {
             decoration: BoxDecoration(
               color: const Color(0xFF14272D),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFF00F0FF).withOpacity(0.4)),
+              border: Border.all(color: const Color(0xFF00F0FF).withValues(alpha: 0.4)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
