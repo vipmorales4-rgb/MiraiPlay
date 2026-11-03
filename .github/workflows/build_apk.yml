@@ -89,16 +89,7 @@ jobs:
         run: flutter pub get
 
       - name: Compilar APK en Modo Release
-        run: |
-          echo "=== [Paso 1] Intentando compilar mediante Flutter CLI ==="
-          if flutter build apk --release --no-tree-shake-icons --verbose; then
-            echo "Compilación exitosa con Flutter CLI."
-          else
-            echo "=== [Paso 2] Fallback: Compilando directamente con Gradle ==="
-            cd android
-            ./gradlew assembleRelease --no-daemon --stacktrace --info
-            cd ..
-          fi
+        run: flutter build apk --release --no-tree-shake-icons
 
       - name: Renombrar APK a MiraiPlay-release.apk
         run: |
