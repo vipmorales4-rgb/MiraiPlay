@@ -44,6 +44,7 @@ jobs:
           if [ ! -f android/app/debug.keystore ]; then
             keytool -genkey -v -keystore android/app/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           fi
+          cp android/app/debug.keystore android/debug.keystore
           cp android/app/debug.keystore ~/.android/debug.keystore
           ls -lh android/app/debug.keystore
 
@@ -91,19 +92,27 @@ jobs:
       - name: Compilar APK en Modo Release
         run: |
           set +e
-          echo "=== [Paso 1] Iniciando compilación de APK en Modo Release con Flutter CLI ==="
+          echo "=== Iniciando compilación de APK en Modo Release con Flutter CLI ==="
           flutter build apk --release --no-tree-shake-icons --verbose > build_release.log 2>&1
           BUILD_EXIT_CODE=$?
 
           if [ $BUILD_EXIT_CODE -ne 0 ]; then
             echo "================================================================="
-            echo "❌ FALLÓ LA COMPILACIÓN DE FLUTTER. DETALLE CRÍTICO DEL ERROR:"
+            echo "❌ FALLÓ LA COMPILACIÓN DE FLUTTER. EXTRACTO EXACTO DEL ERROR:"
             echo "================================================================="
-            grep -E "FAILURE: Build failed|Exception|error:|e: |Caused by:|compileSdk|minSdk|version" build_release.log | tail -n 35
+            
+            # Extraer exactamente la causa raíz de Gradle al final del registro
+            if grep -q "What went wrong:" build_release.log; then
+              grep -A 25 "What went wrong:" build_release.log
+            elif grep -q "FAILURE: Build failed" build_release.log; then
+              grep -A 25 "FAILURE: Build failed" build_release.log
+            elif grep -q "Execution failed for task" build_release.log; then
+              grep -C 5 "Execution failed for task" build_release.log
+            else
+              grep -E "error:|e: |Exception|Caused by:" build_release.log | tail -n 25
+            fi
+            
             echo "================================================================="
-            echo "ÚLTIMAS LÍNEAS DEL REGISTRO DE CONSOLA:"
-            echo "================================================================="
-            tail -n 40 build_release.log
             exit 1
           fi
 
