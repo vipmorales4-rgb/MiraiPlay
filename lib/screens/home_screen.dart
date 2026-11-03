@@ -6,7 +6,6 @@ import 'package:flutter_spinkit/flutter_spinkit.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../services/adblock_engine.dart';
 
-
 /// Modelo de datos para las series guardadas en Favoritos
 class FavoriteAnime {
   final String title;
@@ -19,13 +18,11 @@ class FavoriteAnime {
     required this.savedAt,
   });
 
-  Map<String, dynamic> toMap() {
-    return {
-      'title': title,
-      'url': url,
-      'savedAt': savedAt,
-    };
-  }
+  Map<String, dynamic> toMap() => {
+    'title': title,
+    'url': url,
+    'savedAt': savedAt,
+  };
 
   factory FavoriteAnime.fromMap(Map<String, dynamic> map) {
     return FavoriteAnime(
@@ -36,18 +33,12 @@ class FavoriteAnime {
   }
 
   String toJson() => json.encode(toMap());
-
-  factory FavoriteAnime.fromJson(String source) =>
-      FavoriteAnime.fromMap(json.decode(source));
+  factory FavoriteAnime.fromJson(String source) => FavoriteAnime.fromMap(json.decode(source));
 }
 
-/// Pantalla Principal MiraiPlay:
-/// - Visor en tiempo real de JKAnime con InAppWebView
-/// - Navegación 100% interactiva en fichas de anime, listas de capítulos y servidores de video
-/// - Sin overlays bloqueantes: todos los clics y toques llegan de inmediato a la web
-/// - Buscador integrado con navegación directa a /buscar/{query}/ e inyección JS
-/// - Favoritos rápidos con persistencia local en SharedPreferences
-/// - Soporte para control remoto D-Pad (Smart TV Caixun) y gestos táctiles (Móvil)
+/// Pantalla Principal MiraiPlay: Navegador Dedicado de Sitio Único (Single-Site Browser)
+/// Restringido exclusivamente al ecosistema de jkanime.net.
+/// Optimizado para Android Móvil y Android TV (Caixun Smart TV con D-Pad).
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -57,59 +48,49 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   InAppWebViewController? _webViewController;
-  final String _initialUrl = 'https://jkanime.net/';
+  
+  // 1. RESTRICCIÓN ESTRICTA DE SITIO ÚNICO: URL base fija
+  static const String _initialUrl = 'https://jkanime.net/';
   String _currentUrl = 'https://jkanime.net/';
   String _currentTitle = 'JKAnime';
 
+  // Estados de carga y visualización
   bool _isLoading = true;
   double _loadProgress = 0.0;
   bool _hasError = false;
   String _errorMessage = '';
   int _blockedAdsCount = 0;
-  bool _showTopBar = true;
   bool _isFirstLoad = true;
 
-  // Estado de Favoritos
+  // Sistema de Favoritos con persistencia local
   List<FavoriteAnime> _favorites = [];
   bool _isCurrentUrlFavorite = false;
   static const String _favoritesStorageKey = 'miraiplay_favorites_v1';
 
-  // Nodo de foco exclusivo para control remoto D-Pad (Smart TV)
+  // Nodo de foco exclusivo para control remoto D-Pad (Smart TV Caixun)
   final FocusNode _tvFocusNode = FocusNode();
 
-  /// Configuración optimizada del WebView para garantizar clics, DOM storage y streaming
+  /// Configuración optimizada del WebView para streaming fluido y sin pop-ups
   final InAppWebViewSettings _webViewSettings = InAppWebViewSettings(
-    // 1. Ejecución total de JavaScript y almacenamiento DOM
     javaScriptEnabled: true,
     domStorageEnabled: true,
     databaseEnabled: true,
     javaScriptCanOpenWindowsAutomatically: true,
     useShouldOverrideUrlLoading: true,
-
-    // 2. Reproducción multimedia sin restricciones
     mediaPlaybackRequiresUserGesture: false,
     allowsInlineMediaPlayback: true,
-
-    // 3. Ventanas múltiples desactivadas para que target="_blank" navegue en el mismo WebView
-    supportMultipleWindows: false,
-
-    // 4. Caché y rendimiento acelerado por hardware
+    supportMultipleWindows: false, // Forzar a que todo enlace abra en el mismo visor
     cacheEnabled: true,
     clearCache: false,
     hardwareAcceleration: true,
     useHybridComposition: true,
     mixedContentMode: MixedContentMode.MIXED_CONTENT_ALWAYS_ALLOW,
-
-    // 5. Soporte de accesibilidad y renderizado
     allowFileAccessFromFileURLs: true,
     allowUniversalAccessFromFileURLs: true,
     verticalScrollBarEnabled: false,
     horizontalScrollBarEnabled: false,
     transparentBackground: false,
-
-    // 6. User Agent moderno y estándar para máxima compatibilidad con reproductores web
-    userAgent:
-        'Mozilla/5.0 (Linux; Android 11; SmartTV Build/RQ3A.210905.001) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36 MiraiPlay/1.0',
+    userAgent: 'Mozilla/5.0 (Linux; Android 11; SmartTV Build/RQ3A.210905.001) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36 MiraiPlay/1.0',
   );
 
   @override
@@ -118,12 +99,10 @@ class _HomeScreenState extends State<HomeScreen> {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     _loadFavoritesFromStorage();
 
-    // Desactivar el estado de primera carga después de un tiempo prudente
-    Future.delayed(const Duration(seconds: 4), () {
+    // Desactivar spinner inicial tras tiempo prudente de arranque
+    Future.delayed(const Duration(seconds: 3), () {
       if (mounted && _isFirstLoad) {
-        setState(() {
-          _isFirstLoad = false;
-        });
+        setState(() => _isFirstLoad = false);
       }
     });
   }
@@ -134,22 +113,19 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  // ==========================================
+  // =========================================================================
   // GESTIÓN DE FAVORITOS (SHARED PREFERENCES)
-  // ==========================================
+  // =========================================================================
 
   Future<void> _loadFavoritesFromStorage() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final List<String>? rawList = prefs.getStringList(_favoritesStorageKey);
-      if (rawList != null) {
-        final loaded = rawList.map((item) => FavoriteAnime.fromJson(item)).toList();
-        if (mounted) {
-          setState(() {
-            _favorites = loaded;
-            _checkIfCurrentUrlIsFavorite();
-          });
-        }
+      if (rawList != null && mounted) {
+        setState(() {
+          _favorites = rawList.map((item) => FavoriteAnime.fromJson(item)).toList();
+          _checkIfCurrentUrlIsFavorite();
+        });
       }
     } catch (e) {
       debugPrint('[MiraiPlay Favoritos] Error al cargar: $e');
@@ -166,24 +142,22 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _checkIfCurrentUrlIsFavorite() {
-    final cleanCurrent = _cleanUrlForComparison(_currentUrl);
-    final exists = _favorites.any(
-      (fav) => _cleanUrlForComparison(fav.url) == cleanCurrent,
-    );
-    if (_isCurrentUrlFavorite != exists) {
-      setState(() {
-        _isCurrentUrlFavorite = exists;
-      });
-    }
-  }
-
   String _cleanUrlForComparison(String url) {
     var cleaned = url.trim().toLowerCase();
     if (cleaned.endsWith('/')) {
       cleaned = cleaned.substring(0, cleaned.length - 1);
     }
     return cleaned;
+  }
+
+  void _checkIfCurrentUrlIsFavorite() {
+    final cleanCurrent = _cleanUrlForComparison(_currentUrl);
+    final exists = _favorites.any(
+      (fav) => _cleanUrlForComparison(fav.url) == cleanCurrent,
+    );
+    if (_isCurrentUrlFavorite != exists) {
+      setState(() => _isCurrentUrlFavorite = exists);
+    }
   }
 
   Future<void> _toggleQuickFavorite() async {
@@ -194,8 +168,7 @@ class _HomeScreenState extends State<HomeScreen> {
       final webTitle = await _webViewController!.getTitle();
       if (webTitle != null && webTitle.trim().isNotEmpty) {
         pageTitle = webTitle
-            .replaceAll(' - JKAnime', '')
-            .replaceAll(' — JKAnime', '')
+            .replaceAll(RegExp(r'(-|—)\s*JKAnime', caseSensitive: false), '')
             .replaceAll('JKAnime', '')
             .replaceAll('| Ver Online', '')
             .trim();
@@ -211,9 +184,7 @@ class _HomeScreenState extends State<HomeScreen> {
     if (existingIndex >= 0) {
       final removed = _favorites.removeAt(existingIndex);
       await _saveFavoritesToStorage();
-      setState(() {
-        _isCurrentUrlFavorite = false;
-      });
+      setState(() => _isCurrentUrlFavorite = false);
 
       if (mounted) {
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -250,9 +221,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
       _favorites.insert(0, newFavorite);
       await _saveFavoritesToStorage();
-      setState(() {
-        _isCurrentUrlFavorite = true;
-      });
+      setState(() => _isCurrentUrlFavorite = true);
 
       if (mounted) {
         ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -357,16 +326,12 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 12),
 
                   if (_favorites.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 40),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 40),
                       child: Center(
                         child: Column(
-                          children: const [
-                            Icon(
-                              Icons.bookmark_border_rounded,
-                              color: Colors.white30,
-                              size: 54,
-                            ),
+                          children: [
+                            Icon(Icons.bookmark_border_rounded, color: Colors.white30, size: 54),
                             SizedBox(height: 12),
                             Text(
                               'Aún no has guardado ninguna serie',
@@ -398,15 +363,10 @@ class _HomeScreenState extends State<HomeScreen> {
                             decoration: BoxDecoration(
                               color: const Color(0xFF141721),
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(
-                                color: const Color(0xFF1E2230),
-                              ),
+                              border: Border.all(color: const Color(0xFF1E2230)),
                             ),
                             child: ListTile(
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                                vertical: 4,
-                              ),
+                              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                               leading: Container(
                                 width: 40,
                                 height: 40,
@@ -435,10 +395,7 @@ class _HomeScreenState extends State<HomeScreen> {
                               ),
                               subtitle: Text(
                                 'Guardado: ${fav.savedAt}',
-                                style: const TextStyle(
-                                  color: Colors.white38,
-                                  fontSize: 11,
-                                ),
+                                style: const TextStyle(color: Colors.white38, fontSize: 11),
                               ),
                               trailing: IconButton(
                                 icon: const Icon(
@@ -448,23 +405,10 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ),
                                 tooltip: 'Eliminar de favoritos',
                                 onPressed: () async {
-                                  final removedTitle = fav.title;
                                   _favorites.removeAt(index);
                                   await _saveFavoritesToStorage();
                                   setSheetState(() {});
-                                  setState(() {
-                                    _checkIfCurrentUrlIsFavorite();
-                                  });
-                                  if (mounted) {
-                                    ScaffoldMessenger.of(this.context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          'Eliminado de Favoritos: $removedTitle',
-                                        ),
-                                        duration: const Duration(seconds: 1),
-                                      ),
-                                    );
-                                  }
+                                  setState(() => _checkIfCurrentUrlIsFavorite());
                                 },
                               ),
                               onTap: () {
@@ -485,20 +429,6 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ==========================================
-  // NAVEGACIÓN A SECCIONES PRINCIPALES
-  // ==========================================
-
-  /// Cargar directamente el Directorio oficial con buscador y filtros nativos de jkanime.net
-  void _openDirectorio() {
-    _loadUrlInWebView('https://jkanime.net/directorio/');
-  }
-
-  /// Cargar la pantalla de inicio con los anime en emisión
-  void _openHomeEmision() {
-    _loadUrlInWebView(_initialUrl);
-  }
-
   void _loadUrlInWebView(String url) {
     if (_webViewController != null) {
       _webViewController!.loadUrl(
@@ -507,60 +437,36 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // ==========================================
-  // INYECCIÓN DE ADBLOCK AGRESIVO
-  // ==========================================
-
-  Future<void> _injectAggressiveAdBlocker() async {
-    if (_webViewController == null) return;
-    try {
-      await _webViewController!.evaluateJavascript(
-        source: AdBlockEngine.aggressiveAdBlockScript,
-      );
-      if (mounted) {
-        setState(() {
-          _blockedAdsCount += 1;
-        });
-      }
-    } catch (e) {
-      debugPrint('[MiraiPlay] Error inyectando AdBlocker: $e');
-    }
-  }
-
-  // ==========================================
-  // CONTROL REMOTO D-PAD (SMART TV CAIXUN)
-  // ==========================================
+  // =========================================================================
+  // CONTROL REMOTO D-PAD (SMART TV CAIXUN / ANDROID TV)
+  // =========================================================================
 
   KeyEventResult _handleTvRemoteKeyEvent(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) {
-      return KeyEventResult.ignored;
-    }
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
 
     final key = event.logicalKey;
 
-    // Navegación vertical fluida en TV
+    // Desplazamiento vertical fluido
     if (key == LogicalKeyboardKey.arrowUp) {
-      _webViewController?.scrollBy(x: 0, y: -200, animated: true);
+      _webViewController?.scrollBy(x: 0, y: -220, animated: true);
       return KeyEventResult.handled;
     }
-
     if (key == LogicalKeyboardKey.arrowDown) {
-      _webViewController?.scrollBy(x: 0, y: 200, animated: true);
+      _webViewController?.scrollBy(x: 0, y: 220, animated: true);
       return KeyEventResult.handled;
     }
 
-    // Navegación horizontal en TV
+    // Desplazamiento horizontal
     if (key == LogicalKeyboardKey.arrowLeft) {
-      _webViewController?.scrollBy(x: -150, y: 0, animated: true);
+      _webViewController?.scrollBy(x: -180, y: 0, animated: true);
       return KeyEventResult.handled;
     }
-
     if (key == LogicalKeyboardKey.arrowRight) {
-      _webViewController?.scrollBy(x: 150, y: 0, animated: true);
+      _webViewController?.scrollBy(x: 180, y: 0, animated: true);
       return KeyEventResult.handled;
     }
 
-    // Selección / Enter con control remoto (activa el elemento enfocado o el reproductor)
+    // Tecla SELECT / ENTER: Clic sobre elemento enfocado, botón play o servidor
     if (key == LogicalKeyboardKey.select ||
         key == LogicalKeyboardKey.enter ||
         key == LogicalKeyboardKey.numpadEnter) {
@@ -580,20 +486,12 @@ class _HomeScreenState extends State<HomeScreen> {
       return KeyEventResult.handled;
     }
 
-    // Ocultar / Mostrar Barra Superior
-    if (key == LogicalKeyboardKey.contextMenu || key == LogicalKeyboardKey.f1) {
-      setState(() {
-        _showTopBar = !_showTopBar;
-      });
-      return KeyEventResult.handled;
-    }
-
     return KeyEventResult.ignored;
   }
 
-  // ==========================================
-  // MANEJO DE NAVEGACIÓN Y POPSCOPE
-  // ==========================================
+  // =========================================================================
+  // NAVEGACIÓN HACIA ATRÁS (POPSCOPE)
+  // =========================================================================
 
   Future<void> _handleBackNavigation(bool didPop, [dynamic result]) async {
     if (didPop) return;
@@ -617,8 +515,8 @@ class _HomeScreenState extends State<HomeScreen> {
           borderRadius: BorderRadius.circular(16),
           side: const BorderSide(color: Color(0xFF00F0FF), width: 1.2),
         ),
-        title: Row(
-          children: const [
+        title: const Row(
+          children: [
             Icon(Icons.live_tv_rounded, color: Color(0xFF00F0FF), size: 26),
             SizedBox(width: 10),
             Text(
@@ -632,7 +530,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         content: const Text(
-          '¿Deseas salir de MiraiPlay y volver al menú principal de tu televisor?',
+          '¿Deseas salir de MiraiPlay y volver al inicio?',
           style: TextStyle(color: Color(0xFFB0B3C6), fontSize: 14),
         ),
         actions: [
@@ -647,9 +545,7 @@ class _HomeScreenState extends State<HomeScreen> {
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF00F0FF),
               foregroundColor: const Color(0xFF0D0E12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
             onPressed: () => Navigator.of(context).pop(true),
             child: const Text(
@@ -665,6 +561,10 @@ class _HomeScreenState extends State<HomeScreen> {
       SystemNavigator.pop();
     }
   }
+
+  // =========================================================================
+  // BUILD PRINCIPAL
+  // =========================================================================
 
   @override
   Widget build(BuildContext context) {
@@ -682,9 +582,10 @@ class _HomeScreenState extends State<HomeScreen> {
           child: SafeArea(
             child: Column(
               children: [
-                if (_showTopBar) _buildTopBar(),
+                // 4. BARRA SUPERIOR MINIMALISTA (SIN BARRA DE URL LIBRE)
+                _buildTopBar(),
 
-                // Barra de progreso delgada que NO interfiere con los clics ni bloquea la vista
+                // Barra de progreso delgada
                 if (_isLoading)
                   LinearProgressIndicator(
                     value: _loadProgress > 0 ? _loadProgress : null,
@@ -696,7 +597,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 Expanded(
                   child: Stack(
                     children: [
-                      // El WebView ocupa toda la pantalla y recibe el 100% de los toques y clics
+                      // VISOR INAPPWEBVIEW RESTRINGIDO A SITIO ÚNICO
                       InAppWebView(
                         initialUrlRequest: URLRequest(
                           url: WebUri(_initialUrl),
@@ -704,7 +605,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         initialSettings: _webViewSettings,
                         onWebViewCreated: (controller) {
                           _webViewController = controller;
-                          _injectAggressiveAdBlocker();
+                          _webViewController?.evaluateJavascript(source: AdBlockEngine.aggressiveAdBlockScript);
                         },
                         onLoadStart: (controller, url) {
                           if (url != null) {
@@ -715,7 +616,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             _isLoading = true;
                             _hasError = false;
                           });
-                          _injectAggressiveAdBlocker();
+                          _webViewController?.evaluateJavascript(source: AdBlockEngine.aggressiveAdBlockScript);
                         },
                         onProgressChanged: (controller, progress) {
                           setState(() {
@@ -739,7 +640,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             _isLoading = false;
                             _isFirstLoad = false;
                           });
-                          await _injectAggressiveAdBlocker();
+                          _webViewController?.evaluateJavascript(source: AdBlockEngine.aggressiveAdBlockScript);
                         },
                         onReceivedError: (controller, request, error) {
                           if (request.isForMainFrame ?? false) {
@@ -751,23 +652,19 @@ class _HomeScreenState extends State<HomeScreen> {
                             });
                           }
                         },
-                        // GESTIÓN DE ENLACES, CAPÍTULOS, FICHAS Y SERVIDORES
+
+                        // 2. BLINDAJE DE URLS Y FILTRADO ESTRICTO DE SITIO ÚNICO
                         shouldOverrideUrlLoading: (controller, navigationAction) async {
                           final uri = navigationAction.request.url;
-                          if (uri == null) {
-                            return NavigationActionPolicy.CANCEL;
-                          }
+                          if (uri == null) return NavigationActionPolicy.CANCEL;
 
-                          // 1. Esquemas web estándar e interactivos
                           final scheme = uri.scheme.toLowerCase();
-                          if (scheme == 'javascript' ||
-                              scheme == 'about' ||
-                              scheme == 'data' ||
-                              scheme == 'blob') {
+                          // Permitir esquemas internos seguros
+                          if (scheme == 'javascript' || scheme == 'about' || scheme == 'data' || scheme == 'blob') {
                             return NavigationActionPolicy.ALLOW;
                           }
 
-                          // Descartar esquemas que no son http/https (previene crashes de intents externos)
+                          // Bloquear cualquier esquema no web
                           if (scheme != 'http' && scheme != 'https') {
                             return NavigationActionPolicy.CANCEL;
                           }
@@ -775,50 +672,41 @@ class _HomeScreenState extends State<HomeScreen> {
                           final urlString = uri.toString();
                           final host = uri.host.toLowerCase();
 
-                          // 2. ENLACES INTERNOS DE JKANIME (Fichas, Capítulos, Buscar, Paginación, etc.)
-                          // Se permiten SIEMPRE y se cargan directamente en el visor
-                          if (host == 'jkanime.net' ||
-                              host.endsWith('.jkanime.net') ||
-                              host.contains('jkanime')) {
+                          // PERMITIR EXCLUSIVAMENTE JKANIME Y SUS RUTAS INTERNAS
+                          if (host == 'jkanime.net' || host.endsWith('.jkanime.net') || host.contains('jkanime')) {
                             return NavigationActionPolicy.ALLOW;
                           }
 
-                          // 3. REPRODUCTORES Y SERVIDORES DE VIDEO LEGÍTIMOS
-                          // Permite la carga de servidores de video (Streamtape, Mega, Fembed, Desu, etc.)
+                          // PERMITIR SERVIDORES DE VIDEO LEGÍTIMOS
                           if (AdBlockEngine.isUrlAllowed(urlString)) {
                             return NavigationActionPolicy.ALLOW;
                           }
 
-                          // 4. SUBFRAMES / IFRAMES DEL REPRODUCTOR
-                          // Si no es el frame principal (es un iframe embebido) y no es spam comprobado, permitirlo
+                          // SI ES UN IFRAME EMBEBIDO INTERNO Y NO ES PUBLICIDAD CONOCIDA
                           final isMainFrame = navigationAction.isForMainFrame ?? true;
-                          if (!isMainFrame) {
-                            if (!AdBlockEngine.isBlockedUrl(urlString)) {
-                              return NavigationActionPolicy.ALLOW;
-                            }
+                          if (!isMainFrame && !AdBlockEngine.isBlockedUrl(urlString)) {
+                            return NavigationActionPolicy.ALLOW;
                           }
 
-                          // 5. BLOQUEAR PUBLICIDAD EXTERNA Y POP-UPS NO AUTORIZADOS
+                          // BLOQUEO SILENCIOSO DE ANUNCIOS Y REDIRECCIONES EXTERNAS
                           debugPrint('[MiraiPlay AdBlock] Anuncio externo bloqueado: $urlString');
                           if (mounted) {
-                            setState(() {
-                              _blockedAdsCount++;
-                            });
+                            setState(() => _blockedAdsCount++);
                           }
                           return NavigationActionPolicy.CANCEL;
                         },
                       ),
 
-                      // Indicador inicial no bloqueante (IgnorePointer permite hacer clic a través)
+                      // Animación de bienvenida inicial no bloqueante
                       if (_isFirstLoad && _isLoading)
                         IgnorePointer(
                           ignoring: true,
                           child: Container(
                             color: const Color(0xFF0D0E12).withOpacity(0.65),
-                            child: Center(
+                            child: const Center(
                               child: Column(
                                 mainAxisSize: MainAxisSize.min,
-                                children: const [
+                                children: [
                                   SpinKitDoubleBounce(
                                     color: Color(0xFF00F0FF),
                                     size: 50.0,
@@ -850,235 +738,136 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // =========================================================================
+  // BARRA SUPERIOR MINIMALISTA
+  // =========================================================================
+
   Widget _buildTopBar() {
     return Container(
-      height: 54,
+      height: 50,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       decoration: const BoxDecoration(
         color: Color(0xFF0D0E12),
-        border: Border(
-          bottom: BorderSide(color: Color(0xFF1E2230), width: 1),
-        ),
+        border: Border(bottom: BorderSide(color: Color(0xFF1E2230), width: 1)),
       ),
-      child: _buildStandardBar(),
-    );
-  }
-
-  Widget _buildStandardBar() {
-    final bool isDirectorioActive = _currentUrl.contains('/directorio');
-
-    return Row(
-      children: [
-        // Logotipo MIRAI PLAY
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF00F0FF), Color(0xFF0072FF)],
-            ),
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: const Text(
-            'MIRAI',
-            style: TextStyle(
-              color: Color(0xFF0D0E12),
-              fontWeight: FontWeight.w900,
-              fontSize: 12,
-              letterSpacing: 1.4,
-            ),
-          ),
-        ),
-        const SizedBox(width: 6),
-        const Text(
-          'PLAY',
-          style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.bold,
-            fontSize: 14,
-            letterSpacing: 1.1,
-          ),
-        ),
-        const SizedBox(width: 8),
-
-        // Contador de Anuncios y Pop-Ups Bloqueados
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-          decoration: BoxDecoration(
-            color: const Color(0xFF14272D),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFF00F0FF).withOpacity(0.4)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.shield_rounded, color: Color(0xFF00F0FF), size: 12),
-              const SizedBox(width: 3),
-              Text(
-                '$_blockedAdsCount',
-                style: const TextStyle(
-                  color: Color(0xFF00F0FF),
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 8),
-
-        // Botón Sección: EN EMISIÓN (Home)
-        InkWell(
-          onTap: _openHomeEmision,
-          borderRadius: BorderRadius.circular(10),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      child: Row(
+        children: [
+          // 1. Logotipo MiraiPlay
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
-              color: !isDirectorioActive ? const Color(0xFF381219) : const Color(0xFF1E2230),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: !isDirectorioActive
-                    ? const Color(0xFFFF3366).withOpacity(0.6)
-                    : Colors.white24,
+              gradient: const LinearGradient(
+                colors: [Color(0xFF00F0FF), Color(0xFF0072FF)],
               ),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: const Text(
+              'MIRAI',
+              style: TextStyle(
+                color: Color(0xFF0D0E12),
+                fontWeight: FontWeight.w900,
+                fontSize: 12,
+                letterSpacing: 1.4,
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          const Text(
+            'PLAY',
+            style: TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              fontSize: 14,
+              letterSpacing: 1.1,
+            ),
+          ),
+          const SizedBox(width: 10),
+
+          // 2. Contador Visual de Anuncios Bloqueados
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+            decoration: BoxDecoration(
+              color: const Color(0xFF14272D),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFF00F0FF).withOpacity(0.4)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Icons.fiber_manual_record,
-                  color: !isDirectorioActive ? const Color(0xFFFF3366) : Colors.white38,
-                  size: 8,
-                ),
+                const Icon(Icons.shield_rounded, color: Color(0xFF00F0FF), size: 12),
                 const SizedBox(width: 4),
                 Text(
-                  'EN EMISIÓN',
-                  style: TextStyle(
-                    color: !isDirectorioActive ? const Color(0xFFFF8099) : Colors.white60,
+                  '$_blockedAdsCount',
+                  style: const TextStyle(
+                    color: Color(0xFF00F0FF),
                     fontSize: 10,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 0.6,
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
               ],
             ),
           ),
-        ),
 
-        const SizedBox(width: 8),
+          const Spacer(),
 
-        // 🌟 BOTÓN DESTACADO: DIRECTORIO COMPLETO Y BUSCADOR WEB OFICIAL DE JKANIME 🌟
-        InkWell(
-          onTap: _openDirectorio,
-          borderRadius: BorderRadius.circular(8),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-            decoration: BoxDecoration(
-              gradient: isDirectorioActive
-                  ? const LinearGradient(colors: [Color(0xFF00F0FF), Color(0xFF0072FF)])
-                  : const LinearGradient(colors: [Color(0xFF162A35), Color(0xFF141F2B)]),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: const Color(0xFF00F0FF),
-                width: 1.2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF00F0FF).withOpacity(isDirectorioActive ? 0.5 : 0.25),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+          // 3. Botón de Favorito Rápido (Estrella)
+          IconButton(
+            tooltip: _isCurrentUrlFavorite ? 'Quitar de Favoritos' : 'Guardar en Favoritos',
+            icon: Icon(
+              _isCurrentUrlFavorite ? Icons.star_rounded : Icons.star_border_rounded,
+              color: _isCurrentUrlFavorite ? const Color(0xFF00F0FF) : Colors.white70,
+              size: 22,
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+            onPressed: _toggleQuickFavorite,
+          ),
+
+          // 4. Lista de Favoritos Guardados
+          IconButton(
+            tooltip: 'Mis Favoritos',
+            icon: Stack(
+              clipBehavior: Clip.none,
               children: [
-                Icon(
-                  Icons.explore_rounded,
-                  color: isDirectorioActive ? const Color(0xFF0D0E12) : const Color(0xFF00F0FF),
-                  size: 16,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  'DIRECTORIO',
-                  style: TextStyle(
-                    color: isDirectorioActive ? const Color(0xFF0D0E12) : const Color(0xFF00F0FF),
-                    fontWeight: FontWeight.w900,
-                    fontSize: 11,
-                    letterSpacing: 0.8,
+                const Icon(Icons.bookmark_rounded, color: Colors.white70, size: 21),
+                if (_favorites.isNotEmpty)
+                  Positioned(
+                    right: -2,
+                    top: -2,
+                    child: Container(
+                      padding: const EdgeInsets.all(2.5),
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF00F0FF),
+                        shape: BoxShape.circle,
+                      ),
+                      constraints: const BoxConstraints(minWidth: 8, minHeight: 8),
+                    ),
                   ),
-                ),
               ],
             ),
+            onPressed: _openFavoritesSheet,
           ),
-        ),
 
-        const Spacer(),
-
-        // 1. Guardar / Quitar Favorito Rápido
-        IconButton(
-          tooltip: _isCurrentUrlFavorite
-              ? 'Quitar de Favoritos'
-              : 'Guardar en Favoritos (Rápido)',
-          icon: Icon(
-            _isCurrentUrlFavorite ? Icons.star_rounded : Icons.star_border_rounded,
-            color: _isCurrentUrlFavorite ? const Color(0xFF00F0FF) : Colors.white70,
-            size: 23,
+          // 5. Botón de Inicio (Vuelve a jkanime.net)
+          IconButton(
+            tooltip: 'Ir a Inicio JKAnime',
+            icon: const Icon(Icons.home_rounded, color: Colors.white70, size: 21),
+            onPressed: () => _loadUrlInWebView(_initialUrl),
           ),
-          onPressed: _toggleQuickFavorite,
-        ),
 
-        // 2. Ver Lista de Favoritos
-        IconButton(
-          tooltip: 'Ver lista de Favoritos',
-          icon: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              const Icon(Icons.bookmark_rounded, color: Colors.white70, size: 21),
-              if (_favorites.isNotEmpty)
-                Positioned(
-                  right: -3,
-                  top: -2,
-                  child: Container(
-                    padding: const EdgeInsets.all(2.5),
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF00F0FF),
-                      shape: BoxShape.circle,
-                    ),
-                    constraints: const BoxConstraints(minWidth: 10, minHeight: 10),
-                  ),
-                ),
-            ],
+          // 6. Botón de Recarga
+          IconButton(
+            tooltip: 'Recargar página',
+            icon: const Icon(Icons.refresh_rounded, color: Colors.white70, size: 21),
+            onPressed: () => _webViewController?.reload(),
           ),
-          onPressed: _openFavoritesSheet,
-        ),
 
-        // 3. Inicio (Emisión)
-        IconButton(
-          tooltip: 'Ir a Inicio (Animés en Emisión)',
-          icon: const Icon(Icons.home_rounded, color: Colors.white70, size: 21),
-          onPressed: _openHomeEmision,
-        ),
-
-        // 4. Recargar
-        IconButton(
-          tooltip: 'Recargar página',
-          icon: const Icon(Icons.refresh_rounded, color: Colors.white70, size: 21),
-          onPressed: () {
-            _webViewController?.reload();
-          },
-        ),
-
-        // 5. Salir
-        IconButton(
-          tooltip: 'Salir de la aplicación',
-          icon: const Icon(
-            Icons.power_settings_new_rounded,
-            color: Color(0xFFFF5252),
-            size: 21,
+          // 7. Salir de la app
+          IconButton(
+            tooltip: 'Salir',
+            icon: const Icon(Icons.power_settings_new_rounded, color: Color(0xFFFF5252), size: 20),
+            onPressed: () => _handleBackNavigation(false),
           ),
-          onPressed: () => _handleBackNavigation(false),
-        ),
-      ],
+        ],
+      ),
     );
   }
 

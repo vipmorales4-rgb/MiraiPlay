@@ -72,13 +72,12 @@ jobs:
           fi
 
           # Garantizar que gradle-wrapper.properties tenga siempre la versión 8.14 requerida por Flutter
-          cat << 'EOF' > android/gradle/wrapper/gradle-wrapper.properties
-distributionBase=GRADLE_USER_HOME
-distributionPath=wrapper/dists
-zipStoreBase=GRADLE_USER_HOME
-zipStorePath=wrapper/dists
-distributionUrl=https\://services.gradle.org/distributions/gradle-8.14-all.zip
-EOF
+          echo "distributionBase=GRADLE_USER_HOME" > android/gradle/wrapper/gradle-wrapper.properties
+          echo "distributionPath=wrapper/dists" >> android/gradle/wrapper/gradle-wrapper.properties
+          echo "zipStoreBase=GRADLE_USER_HOME" >> android/gradle/wrapper/gradle-wrapper.properties
+          echo "zipStorePath=wrapper/dists" >> android/gradle/wrapper/gradle-wrapper.properties
+          echo "distributionUrl=https\://services.gradle.org/distributions/gradle-8.14-all.zip" >> android/gradle/wrapper/gradle-wrapper.properties
+
 
           chmod +x android/gradlew
           echo "=== gradle-wrapper.properties configurado ==="
