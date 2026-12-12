@@ -9,138 +9,47 @@ on:
 
 jobs:
   build:
-    name: Compilar MiraiPlay Release APK
     runs-on: ubuntu-latest
-    timeout-minutes: 25
 
     steps:
-      - name: Clonar el Repositorio
+      - name: Clonar repositorio
         uses: actions/checkout@v4
 
-      - name: Configurar Java 17 (Temurin)
+      - name: Configurar Java 17
         uses: actions/setup-java@v4
         with:
-          distribution: 'temurin'
+          distribution: temurin
           java-version: '17'
 
-      - name: Configurar Flutter (Canal Stable)
+      - name: Configurar Flutter
         uses: subosito/flutter-action@v2
         with:
-          channel: 'stable'
-          cache: false
+          channel: stable
 
-      - name: Desactivar telemetría y diagnósticos de Flutter
-        run: |
-          flutter config --no-analytics
-          flutter config --enable-android
-
-      - name: Diagnóstico de Entorno Flutter
+      - name: Flutter Doctor
         run: flutter doctor -v
 
-      - name: Generar Keystore para Firmado de Release
-        run: |
-          mkdir -p ~/.android
-          mkdir -p android/app
-          if [ ! -f android/app/debug.keystore ]; then
-            keytool -genkey -v -keystore android/app/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-          fi
-          cp android/app/debug.keystore android/debug.keystore
-          cp android/app/debug.keystore ~/.android/debug.keystore
-          ls -lh android/app/debug.keystore
-
-      - name: Asegurar Gradle Wrapper y Permisos
-        run: |
-          mkdir -p android/gradle/wrapper
-          JAR_PATH="android/gradle/wrapper/gradle-wrapper.jar"
-          
-          VALID_JAR=false
-          if [ -f "$JAR_PATH" ] && [ -s "$JAR_PATH" ]; then
-            JAR_SIZE=$(wc -c "$JAR_PATH" 2>/dev/null | awk '{print $1}')
-            if [ "${JAR_SIZE:-0}" -gt 20000 ]; then
-              VALID_JAR=true
-            fi
-          fi
-
-          if [ "$VALID_JAR" = "false" ]; then
-            echo "gradle-wrapper.jar no encontrado o dañado. Generando wrapper oficial con Flutter..."
-            flutter create --platforms=android /tmp/mirai_temp
-            cp /tmp/mirai_temp/android/gradle/wrapper/gradle-wrapper.jar "$JAR_PATH"
-            if [ ! -f android/gradlew ]; then
-              cp /tmp/mirai_temp/android/gradlew android/gradlew
-            fi
-            rm -rf /tmp/mirai_temp
-          fi
-
-          # Garantizar que gradle-wrapper.properties tenga siempre la versión 8.14 requerida por Flutter
-          echo "distributionBase=GRADLE_USER_HOME" > android/gradle/wrapper/gradle-wrapper.properties
-          echo "distributionPath=wrapper/dists" >> android/gradle/wrapper/gradle-wrapper.properties
-          echo "zipStoreBase=GRADLE_USER_HOME" >> android/gradle/wrapper/gradle-wrapper.properties
-          echo "zipStorePath=wrapper/dists" >> android/gradle/wrapper/gradle-wrapper.properties
-          echo "distributionUrl=https\://services.gradle.org/distributions/gradle-8.14-all.zip" >> android/gradle/wrapper/gradle-wrapper.properties
-
-          chmod +x android/gradlew
-          echo "=== gradle-wrapper.properties configurado ==="
-          cat android/gradle/wrapper/gradle-wrapper.properties
-
-      - name: Configurar local.properties
-        run: |
-          mkdir -p android
-          FLUTTER_SDK_DIR="$(dirname $(dirname $(which flutter)))"
-          echo "flutter.sdk=$FLUTTER_SDK_DIR" > android/local.properties
-          if [ -n "$ANDROID_HOME" ]; then
-            echo "sdk.dir=$ANDROID_HOME" >> android/local.properties
-          fi
-          echo "flutter.versionCode=1" >> android/local.properties
-          echo "flutter.versionName=1.0.0" >> android/local.properties
-          cat android/local.properties
-
-      - name: Limpiar archivos Java generados obsoletos
-        run: |
-          # Eliminar GeneratedPluginRegistrant antiguo si estuviera commiteado
-          rm -rf android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
-
-      - name: Descargar Dependencias de Flutter
+      - name: Instalar dependencias
         run: flutter pub get
 
-      - name: Análisis y Validación de Código Dart
+      - name: Analizar código
         run: flutter analyze --no-fatal-infos
 
-      - name: Compilar APK en Modo Release
-        run: |
-          echo "=== Iniciando compilación de APK en Modo Release con Flutter CLI ==="
-          flutter build apk --release --no-tree-shake-icons --android-skip-build-dependency-validation
+      - name: Compilar APK Release
+        run: flutter build apk --release
 
-      - name: Renombrar APK a MiraiPlay-release.apk
+      - name: Verificar APK generado
         run: |
-          mkdir -p build/app/outputs/flutter-apk
-          
-          if [ -f build/app/outputs/flutter-apk/app-release.apk ]; then
-            cp -v build/app/outputs/flutter-apk/app-release.apk build/app/outputs/flutter-apk/MiraiPlay-release.apk
-          elif [ -f build/app/outputs/apk/release/app-release.apk ]; then
-            cp -v build/app/outputs/apk/release/app-release.apk build/app/outputs/flutter-apk/MiraiPlay-release.apk
-          elif [ -f android/app/build/outputs/apk/release/app-release.apk ]; then
-            cp -v android/app/build/outputs/apk/release/app-release.apk build/app/outputs/flutter-apk/MiraiPlay-release.apk
-          elif [ -f android/app/build/outputs/apk/release/app-release-unsigned.apk ]; then
-            cp -v android/app/build/outputs/apk/release/app-release-unsigned.apk build/app/outputs/flutter-apk/MiraiPlay-release.apk
-          else
-            FOUND_APK=$(find . -name "*release*.apk" -not -name "MiraiPlay-release.apk" | head -n 1)
-            if [ -n "$FOUND_APK" ]; then
-              echo "APK encontrado en: $FOUND_APK"
-              cp -v "$FOUND_APK" build/app/outputs/flutter-apk/MiraiPlay-release.apk
-            else
-              echo "Error: No se encontró ningún archivo APK generado."
-              find . -name "*.apk"
-              exit 1
-            fi
-          fi
-          
-          echo "=== Verificación final del APK generado ==="
-          ls -lh build/app/outputs/flutter-apk/MiraiPlay-release.apk
+          find build -name "*.apk"
 
-      - name: Subir APK como Artefacto de GitHub
+      - name: Renombrar APK
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk \
+             build/app/outputs/flutter-apk/MiraiPlay-release.apk
+
+      - name: Subir APK
         uses: actions/upload-artifact@v4
         with:
           name: MiraiPlay-release-apk
           path: build/app/outputs/flutter-apk/MiraiPlay-release.apk
           if-no-files-found: error
-          retention-days: 14
